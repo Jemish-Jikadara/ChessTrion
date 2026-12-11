@@ -21,7 +21,7 @@ const app = express();
 const server = http.createServer(app);
 
 const allowedOrigins = [
-  "https://chessmaster-frontend.vercel.app",
+  "https://chesstrion-frontend.vercel.app",
   "http://localhost:5173",
   "http://localhost:3000",
   "https://localhost"
