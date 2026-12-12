@@ -775,7 +775,7 @@ const Settings = () => {
           <div className="set-banner-inner">
             <Link to="/profile" className="set-back-link">← Back to Profile</Link>
             <h1 className="settings-title">Settings</h1>
-            <p className="settings-sub">Customize your ChessMaster experience.</p>
+            <p className="settings-sub">Customize your ChessTrion experience.</p>
             <div className="settings-tabs">
               <span className="set-tab">General</span>
             </div>

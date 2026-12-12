@@ -11,7 +11,7 @@ function isAuthenticated(req, res, next) {
     try {
       const decoded = jwt.verify(
         token,
-        process.env.JWT_SECRET || "chessmasterjwtsecret"
+        process.env.JWT_SECRET || "ChessTrionjwtsecret"
       );
 
       req.session.user = decoded;

@@ -247,7 +247,7 @@ const Leaderboard = () => {
           <div className="cm2-wrap">
             <div className="lb-head">
               <div>
-                <span className="lb-kicker">♚ ChessMaster Ranking</span>
+                <span className="lb-kicker">♚ ChessTrion Ranking</span>
                 <h1 className="cm2-h1 lb-title">
                   Leader<span className="cm2-accent">board</span>
                 </h1>

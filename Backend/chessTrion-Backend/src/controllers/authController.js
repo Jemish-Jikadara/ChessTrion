@@ -10,7 +10,7 @@ const jwt = require("jsonwebtoken");
 function createAuthToken(user) {
   return jwt.sign(
     sessionUserFromDoc(user),
-    process.env.JWT_SECRET || "chessmasterjwtsecret",
+    process.env.JWT_SECRET || "ChessTrionjwtsecret",
     { expiresIn: "7d" }
   );
 }
@@ -87,7 +87,7 @@ async function registerUser(req, res) {
     const verifyLink = `${process.env.CLIENT_URL}/verify-email/${verifyEmailToken}`;
 
     const verifyHtml = `
-      <h2>Welcome to ChessMaster ♟️</h2>
+      <h2>Welcome to ChessTrion ♟️</h2>
       <p>Please verify your email to activate your account.</p>
       <p>
         <a href="${verifyLink}"
@@ -99,14 +99,14 @@ async function registerUser(req, res) {
       <p>Or paste this link in your browser:</p>
       <p>${verifyLink}</p>
       <p>This link is valid for <strong>1 hour</strong>.</p>
-      <p>If you didn't create a ChessMaster account, ignore this email.</p>
-      <p>— ChessMaster Team</p>
+      <p>If you didn't create a ChessTrion account, ignore this email.</p>
+      <p>— ChessTrion Team</p>
     `;
 
     try {
       await sendEmail({
         to: email,
-        subject: "Verify your ChessMaster email",
+        subject: "Verify your ChessTrion email",
         html: verifyHtml
       });
     } catch (mailErr) {

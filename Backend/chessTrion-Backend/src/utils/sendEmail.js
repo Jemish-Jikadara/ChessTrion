@@ -14,7 +14,7 @@ async function sendEmail({ to, subject, html }) {
   const gmail = google.gmail({ version: "v1", auth: oauth2Client });
 
   const rawMessage = [
-    `From: ChessMaster <${process.env.EMAIL_USER}>`,
+    `From: ChessTrion <${process.env.EMAIL_USER}>`,
     `To: ${to}`,
     `Subject: ${subject}`,
     `MIME-Version: 1.0`,

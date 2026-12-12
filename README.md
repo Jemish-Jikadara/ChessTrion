@@ -1,5 +1,5 @@
- # ChessMaster — React + Express (converted)--code taken by hi10 :)
-krishhhh
+ # ChessTrion — React + Express (converted)--code taken by hi10 :)
+
 This package contains two projects that together make up the full app:
 
 - `chess-master/` — the Node/Express + MongoDB backend. It now serves a

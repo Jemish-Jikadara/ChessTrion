@@ -11,7 +11,7 @@ export default function PrivacyPolicy() {
     }}>
       <div style={{ maxWidth: '800px', margin: '0 auto' }}>
         <Link to="/" style={{ color: '#00e5ff', textDecoration: 'none', fontSize: '14px' }}>
-          ← Back to ChessMaster
+          ← Back to ChessTrion
         </Link>
 
         <h1 style={{
@@ -29,7 +29,7 @@ export default function PrivacyPolicy() {
         </p>
 
         <Section title="1. Information We Collect">
-          We collect your email address when you register. We also store your username, profile information, and game statistics to provide the ChessMaster service.
+          We collect your email address when you register. We also store your username, profile information, and game statistics to provide the ChessTrion service.
         </Section>
 
         <Section title="2. How We Use Your Information">
@@ -53,11 +53,11 @@ export default function PrivacyPolicy() {
         </Section>
 
         <Section title="7. Contact">
-          For any privacy-related questions, contact us at: <a href="mailto:chessmaster.contact@gmail.com" style={{ color: '#00e5ff' }}>chessmaster.contact@gmail.com</a>
+          For any privacy-related questions, contact us at: <a href="mailto:ChessTrion.contact@gmail.com" style={{ color: '#00e5ff' }}>ChessTrion.contact@gmail.com</a>
         </Section>
 
         <p style={{ marginTop: '40px', color: '#7d8ba8', fontSize: '14px' }}>
-          By using ChessMaster, you agree to this Privacy Policy.
+          By using ChessTrion, you agree to this Privacy Policy.
         </p>
       </div>
     </div>

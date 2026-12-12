@@ -1,4 +1,4 @@
-package com.chessmaster.app;
+package com.ChessTrion.app;
 
 import com.getcapacitor.BridgeActivity;
 

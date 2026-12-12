@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">ChessMaster</string>
-    <string name="title_activity_main">ChessMaster</string>
-    <string name="package_name">com.chessmaster.app</string>
-    <string name="custom_url_scheme">com.chessmaster.app</string>
+    <string name="app_name">ChessTrion</string>
+    <string name="title_activity_main">ChessTrion</string>
+    <string name="package_name">com.ChessTrion.app</string>
+    <string name="custom_url_scheme">com.ChessTrion.app</string>
 </resources>

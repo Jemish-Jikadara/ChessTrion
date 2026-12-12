@@ -47,7 +47,7 @@ const Footer = () => {
             <div>
               <Link to="/" className="cf-logo">
                 <span className="cf-logo-mark">♞</span>
-                ChessMaster
+                ChessTrion
               </Link>
               <p className="cf-footer-brand">
                 A modern chess combat platform for players at every level.
@@ -71,7 +71,7 @@ const Footer = () => {
 
           {/* Bottom bar */}
           <div className="cf-footer-bottom">
-            <span>© {new Date().getFullYear()} ChessMaster // All Rights Reserved</span>
+            <span>© {new Date().getFullYear()} ChessTrion // All Rights Reserved</span>
             <div className="cf-socials">
               <a href="#" className="cf-social" aria-label="Twitter">𝕏</a>
               <a href="#" className="cf-social" aria-label="Discord">◆</a>

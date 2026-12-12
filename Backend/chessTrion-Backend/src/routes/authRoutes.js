@@ -68,9 +68,9 @@ const gmail = google.gmail({
 
 // Email content
 const emailBody = `
-  <h2>ChessMaster Password Reset</h2>
+  <h2>ChessTrion Password Reset</h2>
 
-  <p>You requested to reset your ChessMaster password.</p>
+  <p>You requested to reset your ChessTrion password.</p>
 
   <p>
     Click the button below to reset your password:
@@ -95,12 +95,12 @@ const emailBody = `
 
   <p>If you did not request this password reset, you can safely ignore this email.</p>
 
-  <p>— ChessMaster Team</p>
+  <p>— ChessTrion Team</p>
 `;
 
 // Create email
 const rawMessage = [
-  `From: ChessMaster <${process.env.EMAIL_USER}>`,
+  `From: ChessTrion <${process.env.EMAIL_USER}>`,
   `To: ${email}`,
   `Subject: Password Reset Request`,
   `MIME-Version: 1.0`,
@@ -247,7 +247,7 @@ router.get("/verify-email/:token", async (req, res) => {
         boardTheme: user.boardTheme,
         profileImage: user.profileImage
       },
-      process.env.JWT_SECRET || "chessmasterjwtsecret",
+      process.env.JWT_SECRET || "ChessTrionjwtsecret",
       { expiresIn: "7d" }
     );
 
@@ -286,7 +286,7 @@ router.post("/resend-verification", async (req, res) => {
 
     const verifyLink = `${process.env.CLIENT_URL}/verify-email/${verifyEmailToken}`;
     const verifyHtml = `
-      <h2>Verify your ChessMaster email</h2>
+      <h2>Verify your ChessTrion email</h2>
       <p><a href="${verifyLink}"
          style="display:inline-block;padding:12px 20px;background:#d4af37;
                 color:#000;text-decoration:none;border-radius:6px;font-weight:bold;">
@@ -297,7 +297,7 @@ router.post("/resend-verification", async (req, res) => {
 
     await sendEmail({
       to: email,
-      subject: "Verify your ChessMaster email",
+      subject: "Verify your ChessTrion email",
       html: verifyHtml
     });
 

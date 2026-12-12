@@ -1953,7 +1953,7 @@ const Home = ({ currentUser }) => {
                   <span className="accent">starts here.</span>
                 </h2>
                 <p className="h-p" style={{ margin: '20px auto 0' }}>
-                  Join ChessMaster — play, learn, and challenge yourself every day. Free forever.
+                  Join ChessTrion — play, learn, and challenge yourself every day. Free forever.
                 </p>
                 <div className="h-cta-btns">
                   <Link

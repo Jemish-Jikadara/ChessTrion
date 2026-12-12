@@ -5,7 +5,7 @@ const cloudinary = require('../config/cloudinary');
 const storage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
-    folder: 'chessmaster/profile-pics', // Cloudinary 
+    folder: 'ChessTrion/profile-pics', // Cloudinary 
     allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
     transformation: [{ width: 400, height: 400, crop: 'fill' }], // auto resize
   },

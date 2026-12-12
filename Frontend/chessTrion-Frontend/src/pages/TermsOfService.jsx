@@ -11,7 +11,7 @@ export default function TermsOfService() {
     }}>
       <div style={{ maxWidth: '800px', margin: '0 auto' }}>
         <Link to="/" style={{ color: '#00e5ff', textDecoration: 'none', fontSize: '14px' }}>
-          ← Back to ChessMaster
+          ← Back to ChessTrion
         </Link>
 
         <h1 style={{
@@ -29,7 +29,7 @@ export default function TermsOfService() {
         </p>
 
         <Section title="1. Acceptance of Terms">
-          By creating an account on ChessMaster, you agree to these Terms of Service. If you do not agree, please do not use the service.
+          By creating an account on ChessTrion, you agree to these Terms of Service. If you do not agree, please do not use the service.
         </Section>
 
         <Section title="2. Account Responsibility">
@@ -47,7 +47,7 @@ export default function TermsOfService() {
         </Section>
 
         <Section title="4. Fair Play">
-          ChessMaster is a fair-play platform. Using chess engines or external assistance during rated games is strictly prohibited and may result in account termination.
+          ChessTrion is a fair-play platform. Using chess engines or external assistance during rated games is strictly prohibited and may result in account termination.
         </Section>
 
         <Section title="5. Game Results">
@@ -67,7 +67,7 @@ export default function TermsOfService() {
         </Section>
 
         <Section title="9. Contact">
-          Questions? Email us at: <a href="mailto:chessmaster.contact@gmail.com" style={{ color: '#00e5ff' }}>chessmaster.contact@gmail.com</a>
+          Questions? Email us at: <a href="mailto:ChessTrion.contact@gmail.com" style={{ color: '#00e5ff' }}>ChessTrion.contact@gmail.com</a>
         </Section>
       </div>
     </div>

@@ -523,7 +523,7 @@ const Login = () => {
             </form>
 
             <p className="login-switch">
-              New to ChessMaster? <Link to="/register">Create account</Link>
+              New to ChessTrion? <Link to="/register">Create account</Link>
             </p>
           </div>
         </div>

@@ -476,7 +476,7 @@ const ResetPassword = () => {
             <h1 className="reset-title">Create new password</h1>
 
             <p className="reset-sub">
-              Choose a strong new password for your ChessMaster account.
+              Choose a strong new password for your ChessTrion account.
             </p>
 
             {error && (

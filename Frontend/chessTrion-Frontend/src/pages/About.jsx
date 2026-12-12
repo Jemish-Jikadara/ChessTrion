@@ -718,14 +718,14 @@ const About = () => {
         <section className="a-hero">
           <div className="cm2-wrap a-grid">
             <div>
-              <span className="cm2-eyebrow">About ChessMaster</span>
+              <span className="cm2-eyebrow">About ChessTrion</span>
               <h1 className="cm2-h1">
                 A full-stack chessboard,<br />
                 <span className="cm2-accent">built by hand.</span>
               </h1>
               <p className="cm2-sub" style={{ maxWidth: 'none' }}>
                 No chess.com API, no drag-and-drop library, no framework doing
-                the hard part for us. ChessMaster is a React frontend talking
+                the hard part for us. ChessTrion is a React frontend talking
                 to an Express + MongoDB API over sockets and JSON — real move
                 validation and a real AI opponent, written from scratch.
               </p>
@@ -777,7 +777,7 @@ const About = () => {
               <p className="cm2-sub" style={{ maxWidth: 'none' }}>
                 Chess sites are usually one of two things: a bloated SaaS
                 product, or a bare board demo with no accounts and no memory.
-                ChessMaster sits in between — small enough to read in an
+                ChessTrion sits in between — small enough to read in an
                 afternoon, complete enough to actually play on.
               </p>
               <div className="phil-list">

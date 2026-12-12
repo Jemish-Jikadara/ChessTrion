@@ -1297,7 +1297,7 @@ const Play = () => {
           {/* ====== SCREEN 1: GAME MODE ====== */}
           {screen === 'mode' && (
             <section className="play-screen">
-              <span className="play-kicker">ChessMaster</span>
+              <span className="play-kicker">ChessTrion</span>
               <h1 className="play-title">Play Chess</h1>
               <p className="play-sub">Choose your game mode, then select a time control.</p>
 

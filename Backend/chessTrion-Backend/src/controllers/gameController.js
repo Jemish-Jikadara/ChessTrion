@@ -203,7 +203,7 @@ async function getLeaderboard(req, res) {
                 try {
                     const decoded = jwt.verify(
                         authHeader.slice(7), 
-                        process.env.JWT_SECRET || "chessmasterjwtsecret"
+                        process.env.JWT_SECRET || "ChessTrionjwtsecret"
                     );
                     sessionId = decoded.id;
                 } catch (err) {

@@ -13,7 +13,7 @@ const Navbar = () => {
         <div className="cn-wrap cn-nav-inner">
           <Link to="/" className="cn-logo">
             <span className="cn-logo-mark">♞</span>
-            ChessMaster
+            ChessTrion
           </Link>
 
           {/* ✅ Desktop Links */}
