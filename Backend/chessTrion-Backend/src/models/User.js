@@ -48,18 +48,19 @@ const userSchema = new mongoose.Schema(
       unique: true
     },
     setupToken: {
-  type: String,
-  default: null
-},
+      type: String,
+      default: null
+    },
     fullName: {
       type: String,
       trim: true,
       maxlength: 50,
       default: ""
     },
-     profileImage: {
-    type: String, 
-    default: ''},
+    profileImage: {
+      type: String,
+      default: ''
+    },
     bio: {
       type: String,
       trim: true,
@@ -91,6 +92,10 @@ const userSchema = new mongoose.Schema(
       enum: ["classic", "midnight", "forest", "ocean", "ruby", "walnut"],
       default: "classic"
     },
+    multiplePremove: {
+      type: Boolean,
+      default: true
+    }
   },
   { timestamps: true }
 );

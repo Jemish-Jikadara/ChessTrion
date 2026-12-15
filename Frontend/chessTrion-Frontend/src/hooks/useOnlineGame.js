@@ -8,6 +8,31 @@ function formatTime(seconds) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+function forcePlayerTurnFen(fen, playerColor) {
+  const parts = fen.split(' ');
+  parts[1] = playerColor;
+  parts[3] = '-';
+  return parts.join(' ');
+}
+
+function buildVirtualFen(baseFen, premoves, playerColor) {
+  try {
+    const g = new Chess();
+    let fen = forcePlayerTurnFen(baseFen, playerColor);
+    if (!premoves || premoves.length === 0) return fen;
+    for (const p of premoves) {
+      fen = forcePlayerTurnFen(fen, playerColor);
+      g.load(fen);
+      const m = g.move({ from: p.from, to: p.to, promotion: p.promotion || 'q' });
+      if (!m) return forcePlayerTurnFen(fen, playerColor);
+      fen = g.fen();
+    }
+    return forcePlayerTurnFen(fen, playerColor);
+  } catch {
+    return baseFen;
+  }
+}
+
 export default function useOnlineGame({ user } = {}) {
   const gameRef = useRef(new Chess());
   const socketRef = useRef(null);
@@ -34,14 +59,17 @@ export default function useOnlineGame({ user } = {}) {
   const [invalid, setInvalid] = useState(!savedRef.current.roomId || !savedRef.current.playerColor);
   const [promotionPending, setPromotionPending] = useState(null);
 
-  const [premove, setPremove] = useState(null);
-  const premoveRef = useRef(null);
+  const [premoves, setPremoves] = useState([]);
+  const premovesRef = useRef([]);
+
   const gameOverRef = useRef(false);
   const savedGameRef = useRef(false);
   const disconnectTimerRef = useRef(null);
   const drawOfferMoveCountRef = useRef(-99);
+  const tryExecutePremoveRef = useRef(() => {});
 
   const { roomId, playerColor, opponent, timeControl } = savedRef.current;
+  const multiplePremoveEnabled = user?.multiplePremove !== false;
 
   useEffect(() => { savedGameRef.current = false; }, [roomId]);
   useEffect(() => { gameOverRef.current = gameOver; }, [gameOver]);
@@ -84,6 +112,8 @@ export default function useOnlineGame({ user } = {}) {
   const finish = useCallback((title, message, reason = 'draw') => {
     setGameOver(true); setGameOverInfo({ title, message });
     if (disconnectTimerRef.current) clearInterval(disconnectTimerRef.current);
+    premovesRef.current = [];
+    setPremoves([]);
     saveOnlineGame(reason);
   }, [saveOnlineGame]);
 
@@ -104,6 +134,34 @@ export default function useOnlineGame({ user } = {}) {
     checkGameOver();
   }, [refresh, checkGameOver]);
 
+  const tryExecutePremove = useCallback(() => {
+    if (gameOverRef.current) return false;
+    const premoves = premovesRef.current;
+    if (premoves.length === 0) return false;
+    const g = gameRef.current;
+    if (g.in_checkmate() || g.in_draw()) return false;
+    if (g.turn() !== playerColor) return false;
+    const p = premoves[0];
+    const m = g.move({ from: p.from, to: p.to, promotion: p.promotion || 'q' });
+    if (m) {
+      const nextQueue = premoves.slice(1);
+      premovesRef.current = nextQueue;
+      setPremoves(nextQueue);
+      afterMove(m);
+      socketRef.current?.emit('onlineMove', {
+        roomId,
+        move: { from: m.from, to: m.to, promotion: p.promotion },
+      });
+      return true;
+    } else {
+      premovesRef.current = [];
+      setPremoves([]);
+      return false;
+    }
+  }, [playerColor, roomId, afterMove]);
+
+  useEffect(() => { tryExecutePremoveRef.current = tryExecutePremove; }, [tryExecutePremove]);
+
   useEffect(() => {
     if (invalid) return undefined;
     const socket = getSocket();
@@ -113,25 +171,9 @@ export default function useOnlineGame({ user } = {}) {
     const onOpponentMove = (moveData) => {
       const move = gameRef.current.move(moveData);
       if (!move) return;
-      
-      // 1. Opponent move apply karo
       afterMove(move);
-
-      // 2. Check Premove
-      if (premoveRef.current && gameRef.current.turn() === playerColor) {
-        const g = gameRef.current;
-        const moves = g.moves({ square: premoveRef.current.from, verbose: true });
-        const isValid = moves.some(m => m.to === premoveRef.current.to);
-
-        if (isValid) {
-          const pMove = g.move({ from: premoveRef.current.from, to: premoveRef.current.to });
-          if (pMove) {
-            afterMove(pMove);
-            socketRef.current?.emit('onlineMove', { roomId, move: { from: pMove.from, to: pMove.to } });
-          }
-        }
-        setPremove(null); 
-        premoveRef.current = null;
+      if (!gameRef.current.in_checkmate() && !gameRef.current.in_draw()) {
+        tryExecutePremoveRef.current?.();
       }
     };
 
@@ -146,8 +188,8 @@ export default function useOnlineGame({ user } = {}) {
         const last = restoredHistory[restoredHistory.length - 1];
         setLastMove({ from: last.from, to: last.to });
       } else { setLastMove(null); }
-      setPremove(null); 
-      premoveRef.current = null;
+      premovesRef.current = [];
+      setPremoves([]);
       setSelectedSquare(null);
       setLegalMoves([]);
     };
@@ -234,44 +276,77 @@ export default function useOnlineGame({ user } = {}) {
     setLegalMoves([]);
   }, []);
 
+  const addPremove = useCallback((from, to) => {
+    const newQueue = [...premovesRef.current, { from, to, promotion: 'q' }];
+    premovesRef.current = newQueue;
+    setPremoves(newQueue);
+  }, []);
+
+  const clearPremoves = useCallback(() => {
+    premovesRef.current = [];
+    setPremoves([]);
+    setSelectedSquare(null);
+    setLegalMoves([]);
+  }, []);
+
   const handleSquareClick = useCallback((squareName) => {
     if (gameOverRef.current || gameRef.current.game_over()) return;
     const g = gameRef.current;
-    const piece = g.get(squareName);
 
+    // ── Opponent's turn: premove mode ──
     if (g.turn() !== playerColor) {
-      if (selectedSquare) {
-        const selectedPiece = g.get(selectedSquare);
-        if (selectedPiece && selectedPiece.color === playerColor) {
-          const dummy = new Chess();
-          const fenParts = g.fen().split(' ');
-          fenParts[1] = playerColor; 
-          dummy.load(fenParts.join(' '));
-          const legalMovesForPiece = dummy.moves({ square: selectedSquare, verbose: true });
-          
-          if (legalMovesForPiece.some(m => m.to === squareName)) {
-            setPremove({ from: selectedSquare, to: squareName });
-            premoveRef.current = { from: selectedSquare, to: squareName };
-            setSelectedSquare(null);
-            setLegalMoves([]);
-          } else {
-            setSelectedSquare(null);
-            setLegalMoves([]);
-          }
+      if (!multiplePremoveEnabled) return;
+
+      // Cancel: click the destination of the last premove → removes that premove
+      if (!selectedSquare && premovesRef.current.length > 0) {
+        const last = premovesRef.current[premovesRef.current.length - 1];
+        if (last.to === squareName) {
+          const nextQueue = premovesRef.current.slice(0, -1);
+          premovesRef.current = nextQueue;
+          setPremoves(nextQueue);
+          return;
         }
-      } else if (piece && piece.color === playerColor) {
-        setSelectedSquare(squareName);
-        setPremove(null);
-        premoveRef.current = null;
-        
-        const dummy = new Chess();
-        const fenParts = g.fen().split(' ');
-        fenParts[1] = playerColor; 
-        dummy.load(fenParts.join(' '));
-        setLegalMoves(dummy.moves({ square: squareName, verbose: true }));
       }
+
+      // Deselect: clicking the same square that's already selected
+      if (selectedSquare === squareName) {
+        setSelectedSquare(null);
+        setLegalMoves([]);
+        return;
+      }
+
+      const virtualFen = buildVirtualFen(g.fen(), premovesRef.current, playerColor);
+      const vg = new Chess(virtualFen);
+      const vpiece = vg.get(squareName);
+
+      if (!selectedSquare) {
+        if (!vpiece || vpiece.color !== playerColor) return;
+        setSelectedSquare(squareName);
+        setLegalMoves(vg.moves({ square: squareName, verbose: true }));
+        return;
+      }
+
+      const moves = vg.moves({ square: selectedSquare, verbose: true });
+      if (moves.some((m) => m.to === squareName)) {
+        addPremove(selectedSquare, squareName);
+        setSelectedSquare(null);
+        setLegalMoves([]);
+        return;
+      }
+
+      if (vpiece && vpiece.color === playerColor) {
+        setSelectedSquare(squareName);
+        setLegalMoves(vg.moves({ square: squareName, verbose: true }));
+        return;
+      }
+
+      setSelectedSquare(null);
+      setLegalMoves([]);
       return;
     }
+
+    // ── Our turn: normal move ──
+    const piece = g.get(squareName);
 
     if (!selectedSquare) {
       if (!piece || piece.color !== playerColor) return;
@@ -280,9 +355,16 @@ export default function useOnlineGame({ user } = {}) {
       return;
     }
 
+    // Deselect if clicking same square
+    if (selectedSquare === squareName) {
+      setSelectedSquare(null);
+      setLegalMoves([]);
+      return;
+    }
+
     const move = makeMove(selectedSquare, squareName);
     if (move) return;
-    
+
     if (promotionPending) {
       setSelectedSquare(null);
       setLegalMoves([]);
@@ -297,28 +379,56 @@ export default function useOnlineGame({ user } = {}) {
 
     setSelectedSquare(null);
     setLegalMoves([]);
-  }, [selectedSquare, playerColor, makeMove, promotionPending]);
+  }, [selectedSquare, playerColor, makeMove, promotionPending, multiplePremoveEnabled, addPremove]);
 
   const handleDragStart = useCallback((event, squareName, piece) => {
-    if (gameOverRef.current || gameRef.current.turn() !== playerColor || !piece || piece.color !== playerColor) {
-      event.preventDefault();
+    if (gameOverRef.current) { event.preventDefault(); return; }
+    const g = gameRef.current;
+
+    if (g.turn() !== playerColor) {
+      if (!multiplePremoveEnabled) { event.preventDefault(); return; }
+      const virtualFen = buildVirtualFen(g.fen(), premovesRef.current, playerColor);
+      const vg = new Chess(virtualFen);
+      const vpiece = vg.get(squareName);
+      if (!vpiece || vpiece.color !== playerColor) { event.preventDefault(); return; }
+      setSelectedSquare(squareName);
+      setLegalMoves(vg.moves({ square: squareName, verbose: true }));
+      event.dataTransfer.setData('text/plain', squareName);
+      event.dataTransfer.effectAllowed = 'move';
       return;
     }
+
+    if (!piece || piece.color !== playerColor) { event.preventDefault(); return; }
     setSelectedSquare(squareName);
-    setLegalMoves(gameRef.current.moves({ square: squareName, verbose: true }));
+    setLegalMoves(g.moves({ square: squareName, verbose: true }));
     event.dataTransfer.setData('text/plain', squareName);
     event.dataTransfer.effectAllowed = 'move';
-  }, [playerColor]);
+  }, [playerColor, multiplePremoveEnabled]);
 
   const handleDrop = useCallback((event, targetSquare) => {
     event.preventDefault();
     if (gameOverRef.current || !selectedSquare) return;
+    const g = gameRef.current;
+
+    if (g.turn() !== playerColor) {
+      if (!multiplePremoveEnabled) { setSelectedSquare(null); setLegalMoves([]); return; }
+      const virtualFen = buildVirtualFen(g.fen(), premovesRef.current, playerColor);
+      const vg = new Chess(virtualFen);
+      const moves = vg.moves({ square: selectedSquare, verbose: true });
+      if (moves.some((m) => m.to === targetSquare)) {
+        addPremove(selectedSquare, targetSquare);
+      }
+      setSelectedSquare(null);
+      setLegalMoves([]);
+      return;
+    }
+
     const move = makeMove(selectedSquare, targetSquare);
     if (!move && !promotionPending) {
       setSelectedSquare(null);
       setLegalMoves([]);
     }
-  }, [selectedSquare, makeMove, promotionPending]);
+  }, [selectedSquare, playerColor, makeMove, promotionPending, multiplePremoveEnabled, addPremove]);
 
   const resign = useCallback(() => { socketRef.current?.emit('resign', { roomId }); finish('You Resigned', 'You resigned.', 'resign'); }, [roomId, finish]);
   const offerDraw = useCallback(() => { if (!canOfferDraw) return; setCanOfferDraw(false); socketRef.current?.emit('offerDraw', { roomId }); }, [roomId, canOfferDraw]);
@@ -328,16 +438,19 @@ export default function useOnlineGame({ user } = {}) {
 
   const getDisplayBoard = () => {
     const g = gameRef.current;
-    if (!premoveRef.current) return g.board();
+    if (premovesRef.current.length === 0) return g.board();
     try {
       const dummy = new Chess();
-      const fenParts = g.fen().split(' ');
-      fenParts[1] = playerColor; 
-      dummy.load(fenParts.join(' '));
-      const moveResult = dummy.move({ from: premoveRef.current.from, to: premoveRef.current.to, promotion: 'q' });
-      if (!moveResult) return g.board(); 
+      let fen = g.fen();
+      for (const p of premovesRef.current) {
+        fen = forcePlayerTurnFen(fen, playerColor);
+        dummy.load(fen);
+        const m = dummy.move({ from: p.from, to: p.to, promotion: p.promotion || 'q' });
+        if (!m) return g.board();
+        fen = dummy.fen();
+      }
       return dummy.board();
-    } catch (err) {
+    } catch {
       return g.board();
     }
   };
@@ -357,6 +470,8 @@ export default function useOnlineGame({ user } = {}) {
     turn: gameRef.current.turn(), selectedSquare, legalMoves, lastMove, history,
     whiteTime, blackTime, formatTime, gameOver, gameOverInfo, drawOffered, canOfferDraw,
     showAbort, disconnectMessage, status, handleSquareClick, handleDragStart, handleDrop,
-    premove, promotionPending, completePromotion, cancelPromotion, resign, offerDraw, acceptDraw, declineDraw, abort,
+    premoves, clearPremoves,
+    promotionPending, completePromotion, cancelPromotion,
+    resign, offerDraw, acceptDraw, declineDraw, abort,
   };
 }
