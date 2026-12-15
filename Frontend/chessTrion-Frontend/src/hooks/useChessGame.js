@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chess } from '../lib/chessjs';
 
-// Same 32-bot roster the EJS bot.js generated (rating 100 -> 3200)
 export function buildBots() {
   return Array.from({ length: 32 }, (_, i) => {
     const rating = Math.round(100 + (i * (3200 - 100)) / 31);
@@ -19,28 +18,41 @@ function formatTime(seconds) {
   const s = safe % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+
 const LOCAL_GAME_KEY = 'cmLocalGame';
 
-function saveLocalGame(data) {
-  localStorage.setItem(LOCAL_GAME_KEY, JSON.stringify(data));
+function saveLocalGame(data) { localStorage.setItem(LOCAL_GAME_KEY, JSON.stringify(data)); }
+function loadLocalGame() {
+  try { return JSON.parse(localStorage.getItem(LOCAL_GAME_KEY) || 'null'); } catch { return null; }
+}
+function clearLocalGame() { localStorage.removeItem(LOCAL_GAME_KEY); }
+
+function forcePlayerTurnFen(fen, playerColor) {
+  const parts = fen.split(' ');
+  parts[1] = playerColor;
+  parts[3] = '-';
+  return parts.join(' ');
 }
 
-function loadLocalGame() {
+function buildVirtualFen(baseFen, premoves, playerColor) {
   try {
-    return JSON.parse(localStorage.getItem(LOCAL_GAME_KEY) || 'null');
+    const g = new Chess();
+    let fen = forcePlayerTurnFen(baseFen, playerColor);
+    if (!premoves || premoves.length === 0) return fen;
+    for (const p of premoves) {
+      fen = forcePlayerTurnFen(fen, playerColor);
+      g.load(fen);
+      const m = g.move({ from: p.from, to: p.to, promotion: p.promotion || 'q' });
+      if (!m) return forcePlayerTurnFen(fen, playerColor);
+      fen = g.fen();
+    }
+    return forcePlayerTurnFen(fen, playerColor);
   } catch {
-    return null;
+    return baseFen;
   }
 }
 
-function clearLocalGame() {
-  localStorage.removeItem(LOCAL_GAME_KEY);
-}
-/**
- * Local game engine hook — ports public/js/board.js + public/js/bot.js.
- * Drives a single local Chess() instance for pass-and-play and bot games.
- */
-export default function useChessGame({ onGameOver } = {}) {
+export default function useChessGame({ onGameOver, multiplePremove = true } = {}) {
   const gameRef = useRef(new Chess());
   const [fen, setFen] = useState(gameRef.current.fen());
   const [selectedSquare, setSelectedSquare] = useState(null);
@@ -53,12 +65,15 @@ export default function useChessGame({ onGameOver } = {}) {
   const [whiteTime, setWhiteTime] = useState(0);
   const [blackTime, setBlackTime] = useState(0);
   const whiteTimeRef = useRef(0);
-const blackTimeRef = useRef(0);
+  const blackTimeRef = useRef(0);
   const [positionHistory, setPositionHistory] = useState([gameRef.current.fen()]);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [isReviewing, setIsReviewing] = useState(false);
   const [botThinking, setBotThinking] = useState(false);
   const [promotionPending, setPromotionPending] = useState(null);
+
+  const [premoves, setPremoves] = useState([]);
+  const premovesRef = useRef([]);
 
   const timerRef = useRef(null);
   const incrementRef = useRef(0);
@@ -68,54 +83,21 @@ const blackTimeRef = useRef(0);
   const stockfishRef = useRef(null);
   const gameOverRef = useRef(false);
   const botRequestIdRef = useRef(0);
+  const multiplePremoveEnabledRef = useRef(true);
+  const tryExecutePremoveRef = useRef(() => {});
 
-const closeGameOver = useCallback(() => {
-  setGameOver(false);
-}, []);
-  useEffect(() => {
-    gameOverRef.current = gameOver;
-  }, [gameOver]);
-  useEffect(() => {
-  whiteTimeRef.current = whiteTime;
-}, [whiteTime]);
+  useEffect(() => { multiplePremoveEnabledRef.current = multiplePremove; }, [multiplePremove]);
 
-useEffect(() => {
-  blackTimeRef.current = blackTime;
-}, [blackTime]);
+  const closeGameOver = useCallback(() => { setGameOver(false); }, []);
+
+  useEffect(() => { gameOverRef.current = gameOver; }, [gameOver]);
+  useEffect(() => { whiteTimeRef.current = whiteTime; }, [whiteTime]);
+  useEffect(() => { blackTimeRef.current = blackTime; }, [blackTime]);
 
   const refreshBoardState = useCallback(() => {
     const g = gameRef.current;
     setFen(g.fen());
     setHistory(g.history({ verbose: true }));
-  }, []);
-
-  const initStockfish = useCallback(() => {
-    if (stockfishRef.current) return stockfishRef.current;
-    try {
-      const worker = new Worker('/stockfish.js');
-      worker.addEventListener('message', (e) => {
-        const msg = e.data;
-        if (typeof msg !== 'string') return;
-        if (msg.startsWith('bestmove')) {
-          const moveStr = msg.split(' ')[1];
-          setBotThinking(false);
-          if (!moveStr || moveStr === '(none)') return;
-          if (gameOverRef.current) return;
-          const from = moveStr.slice(0, 2);
-          const to = moveStr.slice(2, 4);
-          const promotion = moveStr.length > 4 ? moveStr[4] : 'q';
-          const move = gameRef.current.move({ from, to, promotion });
-          if (move) afterSuccessfulMoveRef.current(move);
-        }
-      });
-      worker.postMessage('uci');
-      worker.postMessage('isready');
-      stockfishRef.current = worker;
-      return worker;
-    } catch (err) {
-      console.error('Stockfish worker failed to start:', err);
-      return null;
-    }
   }, []);
 
   const getWinner = useCallback(() => {
@@ -130,6 +112,8 @@ useEffect(() => {
   const finishGame = useCallback((title, message) => {
     if (timerRef.current) clearInterval(timerRef.current);
     clearLocalGame();
+    premovesRef.current = [];
+    setPremoves([]);
     setGameStarted(false);
     setGameOver(true);
     setIsReviewing(false);
@@ -154,9 +138,6 @@ useEffect(() => {
     return false;
   }, [finishGame]);
 
-  // afterSuccessfulMove is referenced from inside the Stockfish worker's
-  // message handler (registered once in initStockfish), so we keep a ref
-  // to the latest version to avoid a stale closure there.
   const afterSuccessfulMoveRef = useRef(() => {});
 
   const afterSuccessfulMove = useCallback((move) => {
@@ -176,28 +157,80 @@ useEffect(() => {
     setLegalMoves([]);
     refreshBoardState();
     saveLocalGame({
-  moves: gameRef.current.history({ verbose: true }),
-  whiteTime: whiteTimeRef.current,
-blackTime: blackTimeRef.current,
-  increment: incrementRef.current,
-  isBot: botModeRef.current,
-  bot: selectedBotRef.current,
-  playerColor: playerColorRef.current,
-  gameStarted: true
-});
+      moves: gameRef.current.history({ verbose: true }),
+      whiteTime: whiteTimeRef.current,
+      blackTime: blackTimeRef.current,
+      increment: incrementRef.current,
+      isBot: botModeRef.current,
+      bot: selectedBotRef.current,
+      playerColor: playerColorRef.current,
+      gameStarted: true
+    });
     checkGameOver();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshBoardState, checkGameOver]);
 
-  useEffect(() => {
-    afterSuccessfulMoveRef.current = afterSuccessfulMove;
-  }, [afterSuccessfulMove]);
+  useEffect(() => { afterSuccessfulMoveRef.current = afterSuccessfulMove; }, [afterSuccessfulMove]);
 
-  // ── Bot move trigger ──────────────────────────────────────────────
-  // Driven by an effect (not a manually-called function) so it can never
-  // go stale: whenever the position, game-started flag, or game-over flag
-  // changes, we simply check "is it the bot's turn right now?" and, if so,
-  // kick off a Stockfish search.
+  const tryExecutePremove = useCallback(() => {
+    if (gameOverRef.current) return false;
+    const premoves = premovesRef.current;
+    if (premoves.length === 0) return false;
+    const g = gameRef.current;
+    if (g.in_checkmate() || g.in_draw()) return false;
+    if (g.turn() !== playerColorRef.current) return false;
+    const p = premoves[0];
+    const m = g.move({ from: p.from, to: p.to, promotion: p.promotion || 'q' });
+    if (m) {
+      const nextQueue = premoves.slice(1);
+      premovesRef.current = nextQueue;
+      setPremoves(nextQueue);
+      afterSuccessfulMoveRef.current(m);
+      return true;
+    } else {
+      premovesRef.current = [];
+      setPremoves([]);
+      return false;
+    }
+  }, []);
+
+  useEffect(() => { tryExecutePremoveRef.current = tryExecutePremove; }, [tryExecutePremove]);
+
+  const initStockfish = useCallback(() => {
+    if (stockfishRef.current) return stockfishRef.current;
+    try {
+      const worker = new Worker('/stockfish.js');
+      worker.addEventListener('message', (e) => {
+        const msg = e.data;
+        if (typeof msg !== 'string') return;
+        if (msg.startsWith('bestmove')) {
+          const moveStr = msg.split(' ')[1];
+          setBotThinking(false);
+          if (!moveStr || moveStr === '(none)') return;
+          if (gameOverRef.current) return;
+          const from = moveStr.slice(0, 2);
+          const to = moveStr.slice(2, 4);
+          const promotion = moveStr.length > 4 ? moveStr[4] : 'q';
+          const move = gameRef.current.move({ from, to, promotion });
+          if (move) {
+            afterSuccessfulMoveRef.current(move);
+            const g = gameRef.current;
+            if (!g.in_checkmate() && !g.in_draw()) {
+              tryExecutePremoveRef.current?.();
+            }
+          }
+        }
+      });
+      worker.postMessage('uci');
+      worker.postMessage('isready');
+      stockfishRef.current = worker;
+      return worker;
+    } catch (err) {
+      console.error('Stockfish worker failed to start:', err);
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     if (!gameStarted || gameOver || !botModeRef.current || !selectedBotRef.current) return;
     const botColor = playerColorRef.current === 'w' ? 'b' : 'w';
@@ -205,7 +238,7 @@ blackTime: blackTimeRef.current,
 
     const requestId = ++botRequestIdRef.current;
     const timeout = setTimeout(() => {
-      if (botRequestIdRef.current !== requestId) return; // superseded
+      if (botRequestIdRef.current !== requestId) return;
       if (gameOverRef.current) return;
       const worker = stockfishRef.current || initStockfish();
       if (!worker) return;
@@ -225,47 +258,112 @@ blackTime: blackTimeRef.current,
     return gameRef.current.turn() === botColor;
   }, []);
 
- const trySquareMove = useCallback((from, to) => {
-  const g = gameRef.current;
-  const moves = g.moves({ square: from, verbose: true });
-  const isPromotion = moves.some((m) => m.to === to && m.promotion);
-
-  if (isPromotion) {
-    setPromotionPending({ from, to });
+  const trySquareMove = useCallback((from, to) => {
+    const g = gameRef.current;
+    const moves = g.moves({ square: from, verbose: true });
+    const isPromotion = moves.some((m) => m.to === to && m.promotion);
+    if (isPromotion) {
+      setPromotionPending({ from, to });
+      return null;
+    }
+    const move = g.move({ from, to });
+    if (move) {
+      afterSuccessfulMove(move);
+      return move;
+    }
     return null;
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [afterSuccessfulMove]);
 
-  const move = g.move({ from, to });
-  if (move) {
-    afterSuccessfulMove(move);
-    return move;
-  }
-  return null;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [afterSuccessfulMove]);
-const completePromotion = useCallback((piece) => {
-  if (!promotionPending) return;
-  const { from, to } = promotionPending;
-  const move = gameRef.current.move({ from, to, promotion: piece });
-  setPromotionPending(null);
-  if (move) afterSuccessfulMove(move);
-}, [promotionPending, afterSuccessfulMove]);
+  const completePromotion = useCallback((piece) => {
+    if (!promotionPending) return;
+    const { from, to } = promotionPending;
+    const move = gameRef.current.move({ from, to, promotion: piece });
+    setPromotionPending(null);
+    if (move) afterSuccessfulMove(move);
+  }, [promotionPending, afterSuccessfulMove]);
 
-const cancelPromotion = useCallback(() => {
-  setPromotionPending(null);
-  setSelectedSquare(null);
-  setLegalMoves([]);
-}, []);
+  const cancelPromotion = useCallback(() => {
+    setPromotionPending(null);
+    setSelectedSquare(null);
+    setLegalMoves([]);
+  }, []);
 
   const selectSquare = useCallback((squareName) => {
     setSelectedSquare(squareName);
     setLegalMoves(gameRef.current.moves({ square: squareName, verbose: true }));
   }, []);
 
+  const addPremove = useCallback((from, to) => {
+    const newQueue = [...premovesRef.current, { from, to, promotion: 'q' }];
+    premovesRef.current = newQueue;
+    setPremoves(newQueue);
+  }, []);
+
+  const clearPremoves = useCallback(() => {
+    premovesRef.current = [];
+    setPremoves([]);
+    setSelectedSquare(null);
+    setLegalMoves([]);
+  }, []);
+
   const handleSquareClick = useCallback((squareName) => {
     if (!gameStarted || isReviewing || gameOverRef.current) return;
-    if (isBotTurn()) return;
+
     const g = gameRef.current;
+    const botTurn = isBotTurn();
+
+    if (botTurn) {
+      if (!multiplePremoveEnabledRef.current) return;
+
+      // Cancel: click destination of last premove → removes it
+      if (!selectedSquare && premovesRef.current.length > 0) {
+        const last = premovesRef.current[premovesRef.current.length - 1];
+        if (last.to === squareName) {
+          const nextQueue = premovesRef.current.slice(0, -1);
+          premovesRef.current = nextQueue;
+          setPremoves(nextQueue);
+          return;
+        }
+      }
+
+      // Deselect: same square
+      if (selectedSquare === squareName) {
+        setSelectedSquare(null);
+        setLegalMoves([]);
+        return;
+      }
+
+      const virtualFen = buildVirtualFen(g.fen(), premovesRef.current, playerColorRef.current);
+      const vg = new Chess(virtualFen);
+      const vpiece = vg.get(squareName);
+
+      if (!selectedSquare) {
+        if (!vpiece || vpiece.color !== playerColorRef.current) return;
+        setSelectedSquare(squareName);
+        setLegalMoves(vg.moves({ square: squareName, verbose: true }));
+        return;
+      }
+
+      const moves = vg.moves({ square: selectedSquare, verbose: true });
+      if (moves.some((m) => m.to === squareName)) {
+        addPremove(selectedSquare, squareName);
+        setSelectedSquare(null);
+        setLegalMoves([]);
+        return;
+      }
+
+      if (vpiece && vpiece.color === playerColorRef.current) {
+        setSelectedSquare(squareName);
+        setLegalMoves(vg.moves({ square: squareName, verbose: true }));
+        return;
+      }
+
+      setSelectedSquare(null);
+      setLegalMoves([]);
+      return;
+    }
+
     const piece = g.get(squareName);
 
     if (!selectedSquare) {
@@ -273,6 +371,13 @@ const cancelPromotion = useCallback(() => {
       selectSquare(squareName);
       return;
     }
+
+    if (selectedSquare === squareName) {
+      setSelectedSquare(null);
+      setLegalMoves([]);
+      return;
+    }
+
     const move = trySquareMove(selectedSquare, squareName);
     if (move) return;
     if (promotionPending) {
@@ -289,14 +394,31 @@ const cancelPromotion = useCallback(() => {
     setSelectedSquare(null);
     setLegalMoves([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameStarted, isReviewing, isBotTurn, selectedSquare, selectSquare, trySquareMove, promotionPending]);
+  }, [gameStarted, isReviewing, isBotTurn, selectedSquare, selectSquare, trySquareMove, promotionPending, addPremove]);
 
   const handleDragStart = useCallback((event, squareName, piece) => {
-    if (!gameStarted || isReviewing || gameOverRef.current || isBotTurn()) {
+    if (!gameStarted || isReviewing || gameOverRef.current) {
       event.preventDefault();
       return;
     }
-    if (!piece || piece.color !== gameRef.current.turn()) {
+
+    const g = gameRef.current;
+    const botTurn = isBotTurn();
+
+    if (botTurn) {
+      if (!multiplePremoveEnabledRef.current) { event.preventDefault(); return; }
+      const virtualFen = buildVirtualFen(g.fen(), premovesRef.current, playerColorRef.current);
+      const vg = new Chess(virtualFen);
+      const vpiece = vg.get(squareName);
+      if (!vpiece || vpiece.color !== playerColorRef.current) { event.preventDefault(); return; }
+      setSelectedSquare(squareName);
+      setLegalMoves(vg.moves({ square: squareName, verbose: true }));
+      event.dataTransfer.setData('text/plain', squareName);
+      event.dataTransfer.effectAllowed = 'move';
+      return;
+    }
+
+    if (!piece || piece.color !== g.turn()) {
       event.preventDefault();
       return;
     }
@@ -306,15 +428,32 @@ const cancelPromotion = useCallback(() => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameStarted, isReviewing, isBotTurn, selectSquare]);
 
-   const handleDrop = useCallback((event, targetSquare) => {
+  const handleDrop = useCallback((event, targetSquare) => {
     event.preventDefault();
     if (!gameStarted || isReviewing || gameOverRef.current || !selectedSquare) return;
+
+    const g = gameRef.current;
+    const botTurn = isBotTurn();
+
+    if (botTurn) {
+      if (!multiplePremoveEnabledRef.current) { setSelectedSquare(null); setLegalMoves([]); return; }
+      const virtualFen = buildVirtualFen(g.fen(), premovesRef.current, playerColorRef.current);
+      const vg = new Chess(virtualFen);
+      const moves = vg.moves({ square: selectedSquare, verbose: true });
+      if (moves.some((m) => m.to === targetSquare)) {
+        addPremove(selectedSquare, targetSquare);
+      }
+      setSelectedSquare(null);
+      setLegalMoves([]);
+      return;
+    }
+
     const move = trySquareMove(selectedSquare, targetSquare);
     if (!move && !promotionPending) {
       setSelectedSquare(null);
       setLegalMoves([]);
     }
-  }, [gameStarted, isReviewing, selectedSquare, trySquareMove, promotionPending]);
+  }, [gameStarted, isReviewing, selectedSquare, trySquareMove, promotionPending, isBotTurn, addPremove]);
 
   const startTimer = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -327,42 +466,38 @@ const cancelPromotion = useCallback(() => {
       }
       if (g.turn() === 'w') {
         setWhiteTime((t) => {
-  const next = Math.max(0, t - 1);
-  whiteTimeRef.current = next;
-
-  saveLocalGame({
-    moves: gameRef.current.history({ verbose: true }),
-    whiteTime: next,
-    blackTime: blackTimeRef.current,
-    increment: incrementRef.current,
-    isBot: botModeRef.current,
-    bot: selectedBotRef.current,
-    playerColor: playerColorRef.current,
-    gameStarted: true
-  });
-
-  if (next <= 0) finishGame('Time Out', 'Black wins on time.');
-  return next;
-});
+          const next = Math.max(0, t - 1);
+          whiteTimeRef.current = next;
+          saveLocalGame({
+            moves: gameRef.current.history({ verbose: true }),
+            whiteTime: next,
+            blackTime: blackTimeRef.current,
+            increment: incrementRef.current,
+            isBot: botModeRef.current,
+            bot: selectedBotRef.current,
+            playerColor: playerColorRef.current,
+            gameStarted: true
+          });
+          if (next <= 0) finishGame('Time Out', 'Black wins on time.');
+          return next;
+        });
       } else {
         setBlackTime((t) => {
-  const next = Math.max(0, t - 1);
-  blackTimeRef.current = next;
-
-  saveLocalGame({
-    moves: gameRef.current.history({ verbose: true }),
-    whiteTime: whiteTimeRef.current,
-    blackTime: next,
-    increment: incrementRef.current,
-    isBot: botModeRef.current,
-    bot: selectedBotRef.current,
-    playerColor: playerColorRef.current,
-    gameStarted: true
-  });
-
-  if (next <= 0) finishGame('Time Out', 'White wins on time.');
-  return next;
-});
+          const next = Math.max(0, t - 1);
+          blackTimeRef.current = next;
+          saveLocalGame({
+            moves: gameRef.current.history({ verbose: true }),
+            whiteTime: whiteTimeRef.current,
+            blackTime: next,
+            increment: incrementRef.current,
+            isBot: botModeRef.current,
+            bot: selectedBotRef.current,
+            playerColor: playerColorRef.current,
+            gameStarted: true
+          });
+          if (next <= 0) finishGame('Time Out', 'White wins on time.');
+          return next;
+        });
       }
     }, 1000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -374,6 +509,8 @@ const cancelPromotion = useCallback(() => {
     botModeRef.current = !!isBot;
     selectedBotRef.current = bot || null;
     playerColorRef.current = playerColor || 'w';
+    premovesRef.current = [];
+    setPremoves([]);
     setWhiteTime(minutes * 60);
     setBlackTime(minutes * 60);
     setSelectedSquare(null);
@@ -412,57 +549,80 @@ const cancelPromotion = useCallback(() => {
     g.load(positionHistory[reviewIndex]);
     return g;
   }, [isReviewing, positionHistory, reviewIndex]);
+
+  const getDisplayBoard = () => {
+    if (isReviewing) return displayGame().board();
+    const g = gameRef.current;
+    if (premovesRef.current.length === 0) return g.board();
+    try {
+      const dummy = new Chess();
+      let fen = g.fen();
+      for (const p of premovesRef.current) {
+        fen = forcePlayerTurnFen(fen, playerColorRef.current);
+        dummy.load(fen);
+        const m = dummy.move({ from: p.from, to: p.to, promotion: p.promotion || 'q' });
+        if (!m) return g.board();
+        fen = dummy.fen();
+      }
+      return dummy.board();
+    } catch {
+      return g.board();
+    }
+  };
+
   const restoreGame = useCallback((saved) => {
-  if (!saved) return false;
+    if (!saved) return false;
 
-  gameRef.current.reset();
+    gameRef.current.reset();
 
-  (saved.moves || []).forEach((m) => {
-    gameRef.current.move({
-      from: m.from,
-      to: m.to,
-      promotion: m.promotion || 'q'
+    (saved.moves || []).forEach((m) => {
+      gameRef.current.move({
+        from: m.from,
+        to: m.to,
+        promotion: m.promotion || 'q'
+      });
     });
-  });
 
-  incrementRef.current = saved.increment || 0;
-  botModeRef.current = !!saved.isBot;
-  selectedBotRef.current = saved.bot || null;
-  playerColorRef.current = saved.playerColor || 'w';
+    incrementRef.current = saved.increment || 0;
+    botModeRef.current = !!saved.isBot;
+    selectedBotRef.current = saved.bot || null;
+    playerColorRef.current = saved.playerColor || 'w';
+    premovesRef.current = [];
+    setPremoves([]);
 
-  setWhiteTime(saved.whiteTime || 0);
-  setBlackTime(saved.blackTime || 0);
-  setGameStarted(!!saved.gameStarted);
-  setGameOver(false);
-  setGameOverInfo(null);
-  setSelectedSquare(null);
-  setLegalMoves([]);
-  setLastMove(null);
-  setBotThinking(false);
+    setWhiteTime(saved.whiteTime || 0);
+    setBlackTime(saved.blackTime || 0);
+    setGameStarted(!!saved.gameStarted);
+    setGameOver(false);
+    setGameOverInfo(null);
+    setSelectedSquare(null);
+    setLegalMoves([]);
+    setLastMove(null);
+    setBotThinking(false);
 
-  const positions = [new Chess().fen()];
-  const replay = new Chess();
+    const positions = [new Chess().fen()];
+    const replay = new Chess();
 
-  (saved.moves || []).forEach((m) => {
-    replay.move({
-      from: m.from,
-      to: m.to,
-      promotion: m.promotion || 'q'
+    (saved.moves || []).forEach((m) => {
+      replay.move({
+        from: m.from,
+        to: m.to,
+        promotion: m.promotion || 'q'
+      });
+      positions.push(replay.fen());
     });
-    positions.push(replay.fen());
-  });
 
-  setPositionHistory(positions);
-  setReviewIndex(positions.length - 1);
-  setIsReviewing(false);
-  refreshBoardState();
+    setPositionHistory(positions);
+    setReviewIndex(positions.length - 1);
+    setIsReviewing(false);
+    refreshBoardState();
 
-  if (saved.isBot) initStockfish();
-  if (saved.gameStarted) {
-  startTimer();
-}
-  return true;
-}, [refreshBoardState, initStockfish,startTimer]);
+    if (saved.isBot) initStockfish();
+    if (saved.gameStarted) {
+      startTimer();
+    }
+    return true;
+  }, [refreshBoardState, initStockfish, startTimer]);
 
   useEffect(() => () => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -480,7 +640,8 @@ const cancelPromotion = useCallback(() => {
   return {
     game: gameRef.current,
     fen,
-    board: displayGame().board(),
+    board: getDisplayBoard(),
+    displayBoard: getDisplayBoard(),
     turn: gameRef.current.turn(),
     selectedSquare,
     legalMoves,
@@ -510,7 +671,9 @@ const cancelPromotion = useCallback(() => {
     goToMove,
     getWinner,
     restoreGame,
-loadLocalGame,
-clearLocalGame,
+    loadLocalGame,
+    clearLocalGame,
+    premoves,
+    clearPremoves,
   };
 }

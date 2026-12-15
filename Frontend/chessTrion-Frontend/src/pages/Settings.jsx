@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
@@ -14,11 +14,11 @@ const THEMES = [
 
 const SIDEBAR_ITEMS = [
   { id: 'theme', icon: '◆', label: 'Board Theme', desc: 'Chessboard colors' },
+  { id: 'ingame', icon: '⚔', label: 'In-Game', desc: 'Gameplay settings' },
   { id: 'background', icon: '▣', label: 'Background', desc: 'Page background', soon: true },
   { id: 'pieces', icon: '♟', label: 'Pieces', desc: 'Piece style & design', soon: true },
   { id: 'sound', icon: '♪', label: 'Sound', desc: 'Move & game sounds', soon: true },
   { id: 'notifications', icon: '◈', label: 'Notifications', desc: 'Alerts & emails', soon: true },
-  { id: 'privacy', icon: '◇', label: 'Privacy', desc: 'Visibility settings', soon: true },
   { id: 'account', icon: '⚙', label: 'Account', desc: 'Logout & delete' },
 ];
 
@@ -27,12 +27,16 @@ const COMING_SOON_COPY = {
   pieces: { icon: '♟', title: 'Piece Style', text: 'Multiple piece sets (Classic, Modern, Neo, etc.) will be added soon.' },
   sound: { icon: '♪', title: 'Sound Settings', text: 'Sound effects for moves, captures, check, and game end will be added.' },
   notifications: { icon: '◈', title: 'Notifications', text: 'Email alerts for friend requests, game invites, and match results coming soon.' },
-  privacy: { icon: '◇', title: 'Privacy', text: 'Profile visibility, game history privacy, and block user features coming soon.' },
 };
 
 const Settings = () => {
   const { user, logout, checkAuth } = useAuth();
   const navigate = useNavigate();
+
+  // Force fresh user data on mount — prevents stale theme/premove after navigation
+  useEffect(() => {
+    checkAuth();
+  }, []);
 
   const [activeSection, setActiveSection] = useState('theme');
   const [activeTheme, setActiveTheme] = useState(user?.boardTheme || 'classic');
@@ -41,6 +45,11 @@ const Settings = () => {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
+  // In-Game settings
+  const [multiplePremove, setMultiplePremove] = useState(user?.multiplePremove ?? true);
+  const [savingPremove, setSavingPremove] = useState(false);
+  const [showPremoveSaved, setShowPremoveSaved] = useState(false);
+
   const handleSelectTheme = async (themeId) => {
     setActiveTheme(themeId);
     try {
@@ -48,10 +57,34 @@ const Settings = () => {
       if (res.data.success) {
         setShowSaved(true);
         setTimeout(() => setShowSaved(false), 2000);
-        checkAuth();
+        await checkAuth();
       }
     } catch (err) {
       console.error('Theme save failed:', err);
+    }
+  };
+
+  const handleTogglePremove = async () => {
+    if (savingPremove) return;
+    const newValue = !multiplePremove;
+    setMultiplePremove(newValue); // optimistic update
+    setSavingPremove(true);
+    try {
+      const res = await api.post('/api/settings/multiple-premove', {
+        multiplePremove: newValue,
+      });
+      if (res.data.success) {
+        setShowPremoveSaved(true);
+        setTimeout(() => setShowPremoveSaved(false), 2000);
+        await checkAuth();
+      } else {
+        setMultiplePremove(!newValue); // revert
+      }
+    } catch (err) {
+      setMultiplePremove(!newValue); // revert
+      console.error('Premove setting save failed:', err);
+    } finally {
+      setSavingPremove(false);
     }
   };
 
@@ -142,9 +175,7 @@ const Settings = () => {
 
         .settings-wrap > *{ position:relative; z-index:1; }
 
-        /* =========================================================
-           BANNER
-           ========================================================= */
+        /* BANNER */
         .settings-banner {
           position:relative;
           padding:44px 24px 0;
@@ -235,9 +266,7 @@ const Settings = () => {
           text-shadow:0 0 10px rgba(0,229,255,0.6);
         }
 
-        /* =========================================================
-           BODY GRID
-           ========================================================= */
+        /* BODY GRID */
         .settings-body {
           max-width:1100px;
           margin:0 auto;
@@ -251,9 +280,7 @@ const Settings = () => {
           .settings-body { grid-template-columns:1fr; }
         }
 
-        /* =========================================================
-           SIDEBAR
-           ========================================================= */
+        /* SIDEBAR */
         .sidebar {
           display:flex;
           flex-direction:column;
@@ -338,9 +365,7 @@ const Settings = () => {
           border:1px solid rgba(255,45,149,0.35);
         }
 
-        /* =========================================================
-           CONTENT PANEL
-           ========================================================= */
+        /* CONTENT PANEL */
         .content-panel {
           position:relative;
           background:
@@ -381,9 +406,7 @@ const Settings = () => {
           line-height:1.6;
         }
 
-        /* =========================================================
-           THEME GRID
-           ========================================================= */
+        /* THEME GRID */
         .theme-grid {
           display:grid;
           grid-template-columns:repeat(auto-fill, minmax(180px,1fr));
@@ -465,9 +488,7 @@ const Settings = () => {
           text-shadow:0 0 12px rgba(182,255,60,.6);
         }
 
-        /* =========================================================
-           COMING SOON
-           ========================================================= */
+        /* COMING SOON */
         .coming-soon-box {
           display:flex;
           flex-direction:column;
@@ -505,9 +526,100 @@ const Settings = () => {
           letter-spacing:0.06em;
         }
 
-        /* =========================================================
-           ACCOUNT ACTIONS
-           ========================================================= */
+        /* ── IN-GAME TOGGLES ── */
+        .toggle-row {
+          display:flex;
+          align-items:center;
+          justify-content:space-between;
+          padding:22px;
+          background:rgba(0,229,255,.03);
+          border:1px solid rgba(0,229,255,.22);
+          border-radius:6px;
+          gap:24px;
+          transition:border-color 0.2s ease, background 0.2s ease;
+        }
+
+        .toggle-row:hover {
+          border-color:rgba(0,229,255,.45);
+          background:rgba(0,229,255,.05);
+        }
+
+        .toggle-info {
+          flex:1;
+          min-width:0;
+        }
+
+        .toggle-info h3 {
+          font-family:var(--h-font-tech);
+          font-size:13.5px;
+          font-weight:700;
+          color:#ffffff;
+          margin:0 0 6px;
+          letter-spacing:0.1em;
+          text-transform:uppercase;
+        }
+
+        .toggle-info p {
+          font-family:var(--h-font-tech);
+          font-size:11.5px;
+          color:var(--h-muted);
+          margin:0;
+          letter-spacing:0.04em;
+          line-height:1.55;
+        }
+
+        .toggle-switch {
+          position:relative;
+          width:58px;
+          height:30px;
+          border-radius:999px;
+          border:1px solid rgba(0,229,255,.3);
+          background:rgba(0,229,255,.04);
+          cursor:pointer;
+          transition:background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+          flex-shrink:0;
+          padding:0;
+          outline:none;
+        }
+
+        .toggle-switch:hover:not(:disabled) {
+          border-color:rgba(0,229,255,.6);
+          background:rgba(0,229,255,.08);
+        }
+
+        .toggle-switch.on {
+          background:linear-gradient(90deg, #00e5ff, #a8f8ff);
+          border-color:#00e5ff;
+          box-shadow:
+            0 0 20px rgba(0,229,255,.5),
+            inset 0 0 8px rgba(255,255,255,.35);
+        }
+
+        .toggle-switch::after {
+          content:'';
+          position:absolute;
+          top:50%;
+          left:3px;
+          width:22px;
+          height:22px;
+          border-radius:50%;
+          background:#7d8ba8;
+          transform:translateY(-50%);
+          transition:left 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .toggle-switch.on::after {
+          left:calc(100% - 25px);
+          background:#050510;
+          box-shadow:0 2px 6px rgba(0,0,0,.5);
+        }
+
+        .toggle-switch:disabled {
+          opacity:0.6;
+          cursor:not-allowed;
+        }
+
+        /* ACCOUNT ACTIONS */
         .account-actions {
           display:flex;
           flex-direction:column;
@@ -573,9 +685,7 @@ const Settings = () => {
             0 0 20px rgba(255,45,149,.4);
         }
 
-        /* =========================================================
-           MODAL
-           ========================================================= */
+        /* MODAL */
         .modal-overlay {
           position:fixed;
           inset:0;
@@ -730,9 +840,7 @@ const Settings = () => {
           margin:-8px 0 16px;
         }
 
-        /* =========================================================
-           RESPONSIVE
-           ========================================================= */
+        /* RESPONSIVE */
         @media (max-width:900px) {
           .sidebar {
             flex-direction:row;
@@ -766,6 +874,11 @@ const Settings = () => {
           }
           .modal-box {
             padding:28px 20px;
+          }
+          .toggle-row {
+            flex-direction:column;
+            align-items:flex-start;
+            gap:16px;
           }
         }
       `}</style>
@@ -835,7 +948,35 @@ const Settings = () => {
                 </div>
               )}
 
-              {['background', 'pieces', 'sound', 'notifications', 'privacy'].includes(activeSection) && (
+              {activeSection === 'ingame' && (
+                <div className="content-section active">
+                  <div className="section-header">
+                    <h2>In-Game</h2>
+                    <p>Gameplay preferences for live online games. Your choices are saved to your account.</p>
+                  </div>
+
+                  <div className="toggle-row">
+                    <div className="toggle-info">
+                      <h3>Multiple Premove</h3>
+                      <p>
+                        Allow queueing multiple premoves during your opponent's turn in live online games.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={`toggle-switch ${multiplePremove ? 'on' : ''}`}
+                      onClick={handleTogglePremove}
+                      disabled={savingPremove}
+                      aria-label="Toggle Multiple Premove"
+                      aria-pressed={multiplePremove}
+                    />
+                  </div>
+
+                  {showPremoveSaved && <div id="saveStatus">✓ Setting saved!</div>}
+                </div>
+              )}
+
+              {['background', 'pieces', 'sound', 'notifications'].includes(activeSection) && (
                 <div className="content-section active">
                   <div className="section-header">
                     <h2>{COMING_SOON_COPY[activeSection].title}</h2>
