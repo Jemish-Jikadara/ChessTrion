@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getSocket } from '../lib/socket';
 import ChessBoard from '../components/ChessBoard';
 import useChessGame from '../hooks/useChessGame';
 import api from '../api/axios';
+
+const CUSTOM_SCREENS = ['custom-action', 'custom-time', 'custom-join', 'custom-wait'];
 
 const Play = () => {
   const { user } = useAuth();
@@ -41,6 +44,12 @@ const Play = () => {
   const [whitePlayer, setWhitePlayer] = useState(user?.username || '');
   const [blackPlayer, setBlackPlayer] = useState('');
   const [gameStarted, setGameStarted] = useState(false);
+
+  // Custom room state
+  const [customCode, setCustomCode] = useState('');
+  const [customInput, setCustomInput] = useState('');
+  const [customError, setCustomError] = useState('');
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const saved = chess.loadLocalGame?.();
@@ -113,6 +122,68 @@ const Play = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ── Custom room socket listeners (always active while on Play page) ──
+  useEffect(() => {
+    const socket = getSocket();
+
+    const onCustomRoomCreated = ({ code }) => {
+      setCustomCode(code);
+    };
+
+    const onCustomRoomError = ({ message }) => {
+      setCustomError(message || 'Something went wrong.');
+    };
+
+    socket.on('customRoomCreated', onCustomRoomCreated);
+    socket.on('customRoomError', onCustomRoomError);
+
+    return () => {
+      socket.off('customRoomCreated', onCustomRoomCreated);
+      socket.off('customRoomError', onCustomRoomError);
+    };
+  }, []);
+
+  // ── Only listen for customMatchFound when in a custom screen ──
+  useEffect(() => {
+    if (!CUSTOM_SCREENS.includes(screen)) return undefined;
+
+    const socket = getSocket();
+
+    const onCustomMatchFound = ({ roomId, color, opponent, timeControl }) => {
+      sessionStorage.setItem('onlineRoomId', roomId);
+      sessionStorage.setItem('onlineColor', color);
+      sessionStorage.setItem('onlineOpponent', JSON.stringify(opponent));
+      sessionStorage.setItem('onlineTimeControl', JSON.stringify(timeControl));
+      sessionStorage.removeItem('onlineMoves');
+      sessionStorage.removeItem('onlineWhiteTime');
+      sessionStorage.removeItem('onlineBlackTime');
+      navigate('/online/play');
+    };
+
+    socket.on('customMatchFound', onCustomMatchFound);
+    return () => socket.off('customMatchFound', onCustomMatchFound);
+  }, [screen, navigate]);
+
+  // ── If host leaves the waiting screen, cancel the room on server ──
+  useEffect(() => {
+    if (screen !== 'custom-wait' || !customCode) return undefined;
+    const socket = getSocket();
+    const codeAtMount = customCode;
+    return () => {
+      socket.emit('cancelCustomRoom', { code: codeAtMount });
+    };
+  }, [screen, customCode]);
+
+  // ── Safety: if room code never arrives in 10s, bail out ──
+  useEffect(() => {
+    if (screen !== 'custom-wait' || customCode) return undefined;
+    const timer = setTimeout(() => {
+      setCustomError('Could not create room. Please try again.');
+      setScreen('custom-time');
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [screen, customCode]);
 
   const bots = [
     { name: 'Pawn Pusher', rating: 100, level: 'beginner', icon: '🐣' },
@@ -188,6 +259,73 @@ const Play = () => {
   const handleSelectBotCard = (bot) => { setSelectedBot(bot); setScreen('time'); };
   const handleSelectTime = (option) => { setSelectedTime(option); setScreen('setup'); };
 
+  // ── Custom room handlers ──
+  const handleSelectCustom = () => {
+    setCustomCode('');
+    setCustomError('');
+    setCustomInput('');
+    setCopied(false);
+    setScreen('custom-action');
+  };
+
+  const handleCustomCreate = () => setScreen('custom-time');
+
+  const handleCustomJoin = () => {
+    setCustomError('');
+    setCustomInput('');
+    setScreen('custom-join');
+  };
+
+  const handleCustomTimeSelect = (option, mode) => {
+    setCustomCode('');
+    setCustomError('');
+    setScreen('custom-wait');
+    const socket = getSocket();
+    socket.emit('createCustomRoom', {
+      player: { id: user?.id, username: user?.username || 'Player' },
+      timeControl: {
+        mode,
+        minutes: option.minutes,
+        increment: option.increment,
+        label: option.label,
+      },
+    });
+  };
+
+  const handleCustomJoinSubmit = () => {
+    const code = customInput.trim();
+    if (code.length !== 8) {
+      setCustomError('Please enter an 8-digit code.');
+      return;
+    }
+    setCustomError('');
+    const socket = getSocket();
+    socket.emit('joinCustomRoom', {
+      player: { id: user?.id, username: user?.username || 'Player' },
+      code,
+    });
+  };
+
+  const handleCancelCustom = () => {
+    setCustomCode('');
+    setCustomError('');
+    setCustomInput('');
+    setCopied(false);
+    setScreen('custom-action');
+  };
+
+  const handleCopyCode = () => {
+    if (!customCode) return;
+    navigator.clipboard.writeText(customCode)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => {
+        alert(`Room code: ${customCode}`);
+      });
+  };
+
   const handleBack = () => {
     if (screen === 'bot') setScreen('mode');
     else if (screen === 'time') {
@@ -195,6 +333,10 @@ const Play = () => {
       else setScreen('mode');
     } else if (screen === 'setup') setScreen('time');
     else if (screen === 'game') setScreen('setup');
+    else if (screen === 'custom-action') setScreen('mode');
+    else if (screen === 'custom-time') setScreen('custom-action');
+    else if (screen === 'custom-join') setScreen('custom-action');
+    else if (screen === 'custom-wait') handleCancelCustom();
   };
 
   const handleConfirmPlayers = () => {
@@ -298,7 +440,6 @@ const Play = () => {
           overflow-x:hidden;
         }
 
-        /* Animated grid backdrop */
         .play-page::before{
           content:'';
           position:fixed;
@@ -390,16 +531,18 @@ const Play = () => {
           line-height:1.7;
         }
 
-        /* =========================================================
-           MODE CARDS
-           ========================================================= */
+        /* MODE CARDS */
         .mode-grid {
           display:grid;
-          grid-template-columns:repeat(3, 1fr);
-          gap:18px;
+          grid-template-columns:repeat(4, 1fr);
+          gap:16px;
         }
 
-        @media (max-width: 780px) {
+        @media (max-width: 900px) {
+          .mode-grid { grid-template-columns:repeat(2, 1fr); }
+        }
+
+        @media (max-width: 560px) {
           .mode-grid { grid-template-columns:1fr; }
         }
 
@@ -410,7 +553,7 @@ const Play = () => {
             #08081a;
           border:1px solid rgba(0,229,255,.22);
           border-radius:8px;
-          padding:36px 28px;
+          padding:32px 24px;
           cursor:pointer;
           transition:border-color .25s ease, background .25s ease, transform .2s ease, box-shadow .25s ease;
           overflow:hidden;
@@ -441,6 +584,10 @@ const Play = () => {
           transform:scaleX(1);
         }
 
+        .mode-card.custom::before {
+          background:linear-gradient(90deg, #00e5ff, #ff2d95);
+        }
+
         .mode-icon {
           font-size:2.6rem;
           margin-bottom:18px;
@@ -450,7 +597,7 @@ const Play = () => {
 
         .mode-card h3 {
           font-family:var(--h-font-display);
-          font-size:16px;
+          font-size:15px;
           font-weight:800;
           color:#fff;
           margin:0 0 10px;
@@ -459,10 +606,10 @@ const Play = () => {
         }
 
         .mode-card p {
-          font-size:13px;
+          font-size:12.5px;
           color:var(--h-muted);
-          line-height:1.65;
-          margin:0 0 24px;
+          line-height:1.6;
+          margin:0 0 20px;
         }
 
         .mode-btn {
@@ -492,9 +639,7 @@ const Play = () => {
           text-shadow:0 0 10px rgba(0,229,255,.6);
         }
 
-        /* =========================================================
-           BOT GRID
-           ========================================================= */
+        /* BOT GRID */
         .bot-grid {
           display:grid;
           grid-template-columns:repeat(auto-fill, minmax(130px, 1fr));
@@ -574,9 +719,7 @@ const Play = () => {
         .bot-card[data-level="master"] .bot-rating { color:#e879f9; text-shadow:0 0 10px rgba(232,121,249,.5); }
         .bot-card[data-level="gm"] .bot-rating { color:#ffffff; text-shadow:0 0 14px rgba(255,255,255,.6); }
 
-        /* =========================================================
-           TIME GRID
-           ========================================================= */
+        /* TIME GRID */
         .time-grid {
           display:grid;
           grid-template-columns:repeat(3, 1fr);
@@ -653,9 +796,7 @@ const Play = () => {
           text-shadow:0 0 10px rgba(0,229,255,.6);
         }
 
-        /* =========================================================
-           PLAYER FORM
-           ========================================================= */
+        /* PLAYER FORM */
         .player-form {
           max-width:460px;
           margin:40px auto 0;
@@ -723,6 +864,11 @@ const Play = () => {
           overflow:hidden;
         }
 
+        .continue-btn:disabled {
+          opacity:0.4;
+          cursor:not-allowed;
+        }
+
         .continue-btn::after {
           content:'';
           position:absolute;
@@ -732,7 +878,7 @@ const Play = () => {
           transition:transform .5s ease;
         }
 
-        .continue-btn:hover {
+        .continue-btn:hover:not(:disabled) {
           transform:translateY(-2px);
           box-shadow:
             0 0 30px rgba(0,229,255,.8),
@@ -740,7 +886,7 @@ const Play = () => {
             inset 0 0 12px rgba(255,255,255,.55);
         }
 
-        .continue-btn:hover::after {
+        .continue-btn:hover:not(:disabled)::after {
           transform:translateX(100%);
         }
 
@@ -773,9 +919,7 @@ const Play = () => {
             0 0 18px rgba(0,229,255,.4);
         }
 
-        /* =========================================================
-           GAME LAYOUT
-           ========================================================= */
+        /* GAME LAYOUT */
         .game-layout {
           display:grid;
           grid-template-columns:minmax(0, 560px) 320px;
@@ -1016,9 +1160,7 @@ const Play = () => {
             0 0 18px rgba(0,229,255,.4);
         }
 
-        /* =========================================================
-           GAME OVER OVERLAY
-           ========================================================= */
+        /* GAME OVER OVERLAY */
         .game-over-overlay {
           position:absolute;
           inset:0;
@@ -1136,9 +1278,7 @@ const Play = () => {
           gap:10px;
         }
 
-        /* =========================================================
-           HISTORY PANEL
-           ========================================================= */
+        /* HISTORY PANEL */
         .history-panel {
           background:
             linear-gradient(180deg, rgba(0,229,255,.06), rgba(139,92,246,.03)),
@@ -1290,6 +1430,71 @@ const Play = () => {
           font-family:var(--h-font-tech);
           letter-spacing:0.08em;
         }
+
+        /* ── CUSTOM ROOM UI ── */
+        .room-code-label {
+          font-family:'Chakra Petch', sans-serif;
+          font-size:11px;
+          font-weight:700;
+          letter-spacing:0.3em;
+          color:#00e5ff;
+          text-transform:uppercase;
+          margin-bottom:16px;
+          text-align:center;
+        }
+
+        .room-code-display {
+          font-family:'Orbitron', sans-serif;
+          font-size:clamp(2.2rem, 7vw, 3.6rem);
+          font-weight:800;
+          color:#00e5ff;
+          letter-spacing:0.2em;
+          padding:24px 16px;
+          background:rgba(0,229,255,0.06);
+          border:2px solid #00e5ff;
+          border-radius:8px;
+          box-shadow:0 0 40px rgba(0,229,255,.4), inset 0 0 20px rgba(0,229,255,.1);
+          text-shadow:0 0 20px rgba(0,229,255,.7);
+          text-align:center;
+          margin:0 auto 24px;
+          max-width:600px;
+          word-break:break-all;
+        }
+
+        .room-error {
+          color:#ff6bb0;
+          font-family:'Chakra Petch', sans-serif;
+          font-size:12px;
+          letter-spacing:0.1em;
+          text-transform:uppercase;
+          text-align:center;
+          margin:10px 0 0;
+          padding:10px 14px;
+          background:rgba(255,45,149,.08);
+          border:1px solid rgba(255,45,149,.35);
+          border-radius:4px;
+        }
+
+        .room-waiting-note {
+          font-family:'Chakra Petch', sans-serif;
+          font-size:12px;
+          color:#b6ff3c;
+          letter-spacing:0.14em;
+          text-transform:uppercase;
+          margin-top:20px;
+          animation:pulse 1.5s ease-in-out infinite;
+          text-align:center;
+        }
+
+        .room-loading {
+          font-family:'Chakra Petch', sans-serif;
+          font-size:14px;
+          color:#00e5ff;
+          letter-spacing:0.2em;
+          text-transform:uppercase;
+          text-align:center;
+          padding:40px 0;
+        }
       `}</style>
 
       <div className="play-page">
@@ -1328,6 +1533,154 @@ const Play = () => {
                     Find Online Match
                   </button>
                 </article>
+
+                <article className="mode-card custom">
+                  <span className="mode-icon">🔐</span>
+                  <h3>Custom Room</h3>
+                  <p>Create a private room and share the 8-digit code with a friend.</p>
+                  <button type="button" className="mode-btn" onClick={handleSelectCustom}>
+                    Custom Room
+                  </button>
+                </article>
+              </div>
+            </section>
+          )}
+
+          {/* ====== CUSTOM: ACTION ====== */}
+          {screen === 'custom-action' && (
+            <section className="play-screen">
+              <span className="play-kicker">Custom Room</span>
+              <h1 className="play-title">Create or Join</h1>
+              <p className="play-sub">Create a room to invite someone, or enter a code to join one.</p>
+
+              <div className="mode-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', maxWidth: '700px', margin: '0 auto' }}>
+                <article className="mode-card">
+                  <span className="mode-icon">🔑</span>
+                  <h3>Create Room</h3>
+                  <p>Generate an 8-digit code and wait for your friend to join.</p>
+                  <button type="button" className="mode-btn" onClick={handleCustomCreate}>
+                    Create Room
+                  </button>
+                </article>
+                <article className="mode-card">
+                  <span className="mode-icon">🚪</span>
+                  <h3>Join Room</h3>
+                  <p>Enter an 8-digit code shared with you by your friend.</p>
+                  <button type="button" className="mode-btn" onClick={handleCustomJoin}>
+                    Join Room
+                  </button>
+                </article>
+              </div>
+
+              <button className="back-btn" onClick={handleBack}>← Back</button>
+            </section>
+          )}
+
+          {/* ====== CUSTOM: TIME ====== */}
+          {screen === 'custom-time' && (
+            <section className="play-screen">
+              <span className="play-kicker">Custom Room</span>
+              <h1 className="play-title">Choose Time Control</h1>
+              <p className="play-sub">Pick how long the game will last. Your friend will play this time control.</p>
+
+              <div className="time-grid">
+                {timeControls.map((tc) => (
+                  <div key={tc.mode} className="time-card">
+                    <h3>{tc.title}</h3>
+                    <p>{tc.desc}</p>
+                    <div className="time-btns">
+                      {tc.options.map((opt) => (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => handleCustomTimeSelect(opt, tc.mode)}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {customError && <div className="room-error">{customError}</div>}
+
+              <button className="back-btn" onClick={handleBack}>← Back</button>
+            </section>
+          )}
+
+          {/* ====== CUSTOM: JOIN ====== */}
+          {screen === 'custom-join' && (
+            <section className="play-screen">
+              <span className="play-kicker">Custom Room</span>
+              <h1 className="play-title">Enter Room Code</h1>
+              <p className="play-sub">Enter the 8-digit code shared with you by your friend.</p>
+
+              <div className="player-form">
+                <label>
+                  Room Code
+                  <input
+                    type="text"
+                    value={customInput}
+                    onChange={(e) => setCustomInput(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                    placeholder="12345678"
+                    maxLength={8}
+                    autoFocus
+                    style={{
+                      textAlign: 'center',
+                      fontSize: '24px',
+                      letterSpacing: '0.3em',
+                      fontFamily: 'Orbitron, sans-serif',
+                      fontWeight: 700,
+                    }}
+                  />
+                </label>
+                {customError && <div className="room-error">{customError}</div>}
+                <button
+                  type="button"
+                  className="continue-btn"
+                  onClick={handleCustomJoinSubmit}
+                  disabled={customInput.length !== 8}
+                >
+                  Join Room →
+                </button>
+              </div>
+
+              <button className="back-btn" onClick={handleBack}>← Back</button>
+            </section>
+          )}
+
+          {/* ====== CUSTOM: WAIT ====== */}
+          {screen === 'custom-wait' && (
+            <section className="play-screen">
+              <span className="play-kicker">Custom Room</span>
+              <h1 className="play-title">Room Ready</h1>
+              <p className="play-sub">Share this code with your friend so they can join.</p>
+
+              <div style={{ marginTop: '32px', textAlign: 'center' }}>
+                {customCode ? (
+                  <>
+                    <div className="room-code-label">Room Code</div>
+                    <div className="room-code-display">{customCode}</div>
+                    <button
+                      type="button"
+                      className="continue-btn"
+                      style={{ maxWidth: '320px', margin: '0 auto 20px', display: 'block' }}
+                      onClick={handleCopyCode}
+                    >
+                      {copied ? '✓ Copied!' : '📋 Copy Code'}
+                    </button>
+                    <div className="room-waiting-note">⏳ Waiting for opponent...</div>
+                  </>
+                ) : (
+                  <div className="room-loading">⏳ Creating room...</div>
+                )}
+              </div>
+
+              <div style={{ textAlign: 'center', marginTop: '32px' }}>
+                <button className="back-btn" onClick={handleCancelCustom}>
+                  ← Cancel Room
+                </button>
               </div>
             </section>
           )}
@@ -1518,7 +1871,8 @@ const Play = () => {
                       Change Time
                     </button>
                   </div>
-                                      {chess.promotionPending && (
+
+                  {chess.promotionPending && (
                     <div style={{
                       position: 'fixed',
                       inset: 0,
@@ -1627,6 +1981,7 @@ const Play = () => {
                       </div>
                     </div>
                   )}
+
                   {chess.gameOver && chess.gameOverInfo && (
                     <div id="gameOverModal" className="game-over-overlay" style={{ display: 'grid' }}>
                       <div className="game-over-card">

@@ -24,14 +24,14 @@ const allowedOrigins = [
   "https://chesstrion-frontend.vercel.app",
   "http://localhost:5173",
   "http://localhost:3000",
-  "https://localhost"
+  "https://localhost",
 ];
 const io = new Server(server, {
   cors: {
     origin: allowedOrigins,
     methods: ["GET", "POST"],
-    credentials: true
-  }
+    credentials: true,
+  },
 });
 const PORT = process.env.PORT || 3000;
 app.set("trust proxy", 1);
@@ -40,36 +40,41 @@ app.use(express.static(path.join(__dirname, "public")));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.use(cors({
-  origin: allowedOrigins,
-  credentials: true
-}));
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  }),
+);
 
-app.use(session({
-  secret: process.env.SESSION_SECRET || "ChessTrionsecret",
-  resave: false,
-  saveUninitialized: false,
-  proxy: true,
-  store: MongoStore.create({ mongoUrl: process.env.MONGO_URI }),
-  cookie: {
-  maxAge: 1000 * 60 * 60 * 24 * 7,
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
-}
-}));
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || "ChessTrionsecret",
+    resave: false,
+    saveUninitialized: false,
+    proxy: true,
+    store: MongoStore.create({ mongoUrl: process.env.MONGO_URI }),
+    cookie: {
+      maxAge: 1000 * 60 * 60 * 24 * 7,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    },
+  }),
+);
 app.get("/health", (req, res) => {
   res.status(200).json({
     success: true,
     message: "ChessTrion server is healthy",
-    uptime: process.uptime()
+    uptime: process.uptime(),
   });
 });
 
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message: "ChessTrion API is running. This is a JSON API server — the website itself is served separately by the React app (default: http://localhost:5173).",
+    message:
+      "ChessTrion API is running. This is a JSON API server — the website itself is served separately by the React app (default: http://localhost:5173).",
   });
 });
 app.use("/", authRoutes);
@@ -77,43 +82,47 @@ app.use("/", gameRoutes);
 app.use("/", pageRoutes);
 app.use("/", settingsRoutes);
 app.use("/", friendRoutes);
-app.use((req, res) => { res.status(404).json({ success: false, message: "Not found" }); });
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: "Not found" });
+});
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(500).json({ success: false, message: err.message || "Something went wrong" });
+  res
+    .status(500)
+    .json({ success: false, message: err.message || "Something went wrong" });
 });
 
 let waitingPlayer = null;
 let activeUsersCount = 0;
 const rooms = {};
 const socketToRoom = {};
-io.on("connection", (socket) => {
-  console.log("Socket connected:", socket.id);
-  activeUsersCount++;
-io.emit("activeUsersUpdate", activeUsersCount); 
+const customRooms = {}; // 8-digit code -> { hostSocketId, hostPlayer, timeControl, createdAt }
 
-  socket.on("findMatch", ({ player, timeControl }) => {
-    if (waitingPlayer &&
-        waitingPlayer.socketId !== socket.id &&
-        waitingPlayer.timeControl.mode === timeControl.mode &&
-        waitingPlayer.timeControl.minutes === timeControl.minutes &&
-        waitingPlayer.timeControl.increment === timeControl.increment) {
+// ── Generate a unique 8-digit numeric room code ────────────────
+function generateRoomCode() {
+  let code;
+  let attempts = 0;
+  do {
+    code = "";
+    for (let i = 0; i < 8; i++) {
+      code += Math.floor(Math.random() * 10);
+    }
+    attempts++;
+  } while (customRooms[code] && attempts < 50);
+  return code;
+}
 
-      const roomId = `room-${waitingPlayer.socketId}-${socket.id}`;
-      const tc = waitingPlayer.timeControl || timeControl;
+// ── Build a game room (shared by matchmaking & custom rooms) ──
+function buildGameRoom({ roomId, tc, whitePlayer, blackPlayer }) {
+  const totalSeconds = tc.minutes * 60;
 
-      socket.join(roomId);
-      io.sockets.sockets.get(waitingPlayer.socketId)?.join(roomId);
-const totalSeconds = tc.minutes * 60;
-
-rooms[roomId] = {
-    sockets: new Set([waitingPlayer.socketId, socket.id]),
+  rooms[roomId] = {
+    sockets: new Set(),
     moved: false,
     firstMoveTimer: null,
 
-    // Players
-    whiteUser: waitingPlayer.player,
-    blackUser: player,
+    whiteUser: whitePlayer,
+    blackUser: blackPlayer,
 
     whiteTime: totalSeconds,
     blackTime: totalSeconds,
@@ -123,145 +132,251 @@ rooms[roomId] = {
     moves: [],
 
     lastUpdate: Date.now(),
+    timer: null,
+  };
 
-    timer: null
-};
+  rooms[roomId].firstMoveTimer = setTimeout(() => {
+    if (rooms[roomId] && !rooms[roomId].moved) {
+      io.to(roomId).emit("firstMoveTimeout");
+      clearRoom(roomId);
+    }
+  }, 60000);
 
-      rooms[roomId].firstMoveTimer = setTimeout(() => {
-        if (rooms[roomId] && !rooms[roomId].moved) {
-          io.to(roomId).emit("firstMoveTimeout");
-          clearRoom(roomId);
-        }
-      }, 60000);
-io.to(waitingPlayer.socketId).emit("matchFound", {
-    roomId,
-    color: "w",
-    opponent: {
-        id: player.id,
-        username: player.username
-    },
-    timeControl: tc
-});
-
-socket.emit("matchFound", {
-    roomId,
-    color: "b",
-    opponent: {
-        id: waitingPlayer.player.id,
-        username: waitingPlayer.player.username
-    },
-    timeControl: tc
-});
-
-      waitingPlayer = null;
-     
-rooms[roomId].timer = setInterval(() => {
-
+  rooms[roomId].timer = setInterval(() => {
     const room = rooms[roomId];
     if (!room) return;
 
     const now = Date.now();
     const elapsed = Math.floor((now - room.lastUpdate) / 1000);
-
     if (elapsed <= 0) return;
 
     room.lastUpdate = now;
 
-    if (room.turn === "w") {
-        room.whiteTime -= elapsed;
-    } else {
-        room.blackTime -= elapsed;
-    }
+    if (room.turn === "w") room.whiteTime -= elapsed;
+    else room.blackTime -= elapsed;
 
     io.to(roomId).emit("timerUpdate", {
-        whiteTime: room.whiteTime,
-        blackTime: room.blackTime,
-        turn: room.turn
+      whiteTime: room.whiteTime,
+      blackTime: room.blackTime,
+      turn: room.turn,
     });
 
     if (room.whiteTime <= 0 || room.blackTime <= 0) {
-
-        clearInterval(room.timer);
-
-        io.to(roomId).emit("timeOut", {
-            winner: room.whiteTime <= 0 ? "black" : "white"
-        });
-
+      clearInterval(room.timer);
+      io.to(roomId).emit("timeOut", {
+        winner: room.whiteTime <= 0 ? "black" : "white",
+      });
     }
+  }, 1000);
+}
 
-}, 1000);
+io.on("connection", (socket) => {
+  console.log("Socket connected:", socket.id);
+  activeUsersCount++;
+  io.emit("activeUsersUpdate", activeUsersCount);
 
+  // ── EXISTING: MATCHMAKING ──
+  socket.on("findMatch", ({ player, timeControl }) => {
+    if (
+      waitingPlayer &&
+      waitingPlayer.socketId !== socket.id &&
+      waitingPlayer.timeControl.mode === timeControl.mode &&
+      waitingPlayer.timeControl.minutes === timeControl.minutes &&
+      waitingPlayer.timeControl.increment === timeControl.increment
+    ) {
+      const roomId = `room-${waitingPlayer.socketId}-${socket.id}`;
+      const tc = waitingPlayer.timeControl || timeControl;
+
+      // Randomize who gets white
+      const hostIsWhite = Math.random() < 0.5;
+      const hostColor = hostIsWhite ? "w" : "b";
+      const joinerColor = hostIsWhite ? "b" : "w";
+
+      const whitePlayer = hostIsWhite ? waitingPlayer.player : player;
+      const blackPlayer = hostIsWhite ? player : waitingPlayer.player;
+
+      socket.join(roomId);
+      io.sockets.sockets.get(waitingPlayer.socketId)?.join(roomId);
+
+      buildGameRoom({
+        roomId,
+        tc,
+        whitePlayer,
+        blackPlayer,
+      });
+
+      rooms[roomId].sockets.add(waitingPlayer.socketId);
+      rooms[roomId].sockets.add(socket.id);
+
+      io.to(waitingPlayer.socketId).emit("matchFound", {
+        roomId,
+        color: hostColor,
+        opponent: { id: player.id, username: player.username },
+        timeControl: tc,
+      });
+
+      socket.emit("matchFound", {
+        roomId,
+        color: joinerColor,
+        opponent: {
+          id: waitingPlayer.player.id,
+          username: waitingPlayer.player.username,
+        },
+        timeControl: tc,
+      });
+
+      waitingPlayer = null;
     } else {
       waitingPlayer = { socketId: socket.id, player, timeControl };
       socket.emit("waitingForOpponent");
     }
   });
 
- socket.on("joinOnlineRoom", ({ roomId }) => {
+  // ── NEW: CUSTOM ROOM — create ──
+  socket.on("createCustomRoom", ({ player, timeControl }) => {
+    const code = generateRoomCode();
+    customRooms[code] = {
+      hostSocketId: socket.id,
+      hostPlayer: player,
+      timeControl,
+      createdAt: Date.now(),
+    };
+    socket.emit("customRoomCreated", { code });
+  });
+
+  // ── NEW: CUSTOM ROOM — cancel (host gives up while waiting) ──
+  socket.on("cancelCustomRoom", ({ code }) => {
+    if (
+      code &&
+      customRooms[code] &&
+      customRooms[code].hostSocketId === socket.id
+    ) {
+      delete customRooms[code];
+    }
+  });
+
+  // ── NEW: CUSTOM ROOM — join ──
+  socket.on("joinCustomRoom", ({ player, code }) => {
+    const normalizedCode = String(code || "").trim();
+
+    const pending = customRooms[normalizedCode];
+    if (!pending) {
+      socket.emit("customRoomError", {
+        message: "Room not found. Check the code and try again.",
+      });
+      return;
+    }
+
+    if (pending.hostSocketId === socket.id) {
+      socket.emit("customRoomError", {
+        message: "You cannot join your own room.",
+      });
+      return;
+    }
+
+    const hostSocket = io.sockets.sockets.get(pending.hostSocketId);
+    if (!hostSocket) {
+      delete customRooms[normalizedCode];
+      socket.emit("customRoomError", { message: "Host has disconnected." });
+      return;
+    }
+
+    // Consume the pending entry so no one else can join
+    delete customRooms[normalizedCode];
+
+    const roomId = `room-${pending.hostSocketId}-${socket.id}`;
+    const tc = pending.timeControl;
+
+    // Randomize who gets white
+    const hostIsWhite = Math.random() < 0.5;
+    const hostColor = hostIsWhite ? "w" : "b";
+    const joinerColor = hostIsWhite ? "b" : "w";
+
+    const whitePlayer = hostIsWhite ? pending.hostPlayer : player;
+    const blackPlayer = hostIsWhite ? player : pending.hostPlayer;
 
     socket.join(roomId);
+    hostSocket.join(roomId);
 
+    buildGameRoom({
+      roomId,
+      tc,
+      whitePlayer,
+      blackPlayer,
+    });
+
+    rooms[roomId].sockets.add(pending.hostSocketId);
+    rooms[roomId].sockets.add(socket.id);
+
+    io.to(pending.hostSocketId).emit("customMatchFound", {
+      roomId,
+      color: hostColor,
+      opponent: { id: player.id, username: player.username },
+      timeControl: tc,
+    });
+
+    socket.emit("customMatchFound", {
+      roomId,
+      color: joinerColor,
+      opponent: {
+        id: pending.hostPlayer.id,
+        username: pending.hostPlayer.username,
+      },
+      timeControl: tc,
+    });
+  });
+
+  // ── EXISTING: JOIN ONLINE ROOM ──
+  socket.on("joinOnlineRoom", ({ roomId }) => {
+    socket.join(roomId);
     socketToRoom[socket.id] = roomId;
 
     const room = rooms[roomId];
-
     if (room) {
-
-        room.sockets.add(socket.id);
-
-     
-        socket.to(roomId).emit("opponentReconnected");
-
-        
-        socket.emit("onlineGameState", {
-            moves: room.moves,
-            whiteTime: room.whiteTime,
-            blackTime: room.blackTime,
-            turn: room.turn
-        });
-
+      room.sockets.add(socket.id);
+      socket.to(roomId).emit("opponentReconnected");
+      socket.emit("onlineGameState", {
+        moves: room.moves,
+        whiteTime: room.whiteTime,
+        blackTime: room.blackTime,
+        turn: room.turn,
+      });
     }
+  });
 
-});
-
- socket.on("onlineMove", ({ roomId, move }) => {
-
+  socket.on("onlineMove", ({ roomId, move }) => {
     const room = rooms[roomId];
     if (!room) return;
     room.moves.push(move);
- 
+
     if (!room.moved) {
-        room.moved = true;
-        clearTimeout(room.firstMoveTimer);
-        room.firstMoveTimer = null;
+      room.moved = true;
+      clearTimeout(room.firstMoveTimer);
+      room.firstMoveTimer = null;
     }
 
     const now = Date.now();
     const elapsed = Math.floor((now - room.lastUpdate) / 1000);
 
-   
     if (room.turn === "w") {
-        room.whiteTime = Math.max(0, room.whiteTime - elapsed);
-        room.whiteTime += room.increment;
+      room.whiteTime = Math.max(0, room.whiteTime - elapsed);
+      room.whiteTime += room.increment;
     } else {
-        room.blackTime = Math.max(0, room.blackTime - elapsed);
-        room.blackTime += room.increment;
+      room.blackTime = Math.max(0, room.blackTime - elapsed);
+      room.blackTime += room.increment;
     }
 
-  
     room.turn = room.turn === "w" ? "b" : "w";
-
     room.lastUpdate = now;
 
     socket.to(roomId).emit("opponentMove", move);
 
     io.to(roomId).emit("timerUpdate", {
-        whiteTime: room.whiteTime,
-        blackTime: room.blackTime,
-        turn: room.turn
+      whiteTime: room.whiteTime,
+      blackTime: room.blackTime,
+      turn: room.turn,
     });
-
-});
+  });
 
   // ── RESIGN ──
   socket.on("resign", ({ roomId }) => {
@@ -291,6 +406,13 @@ rooms[roomId].timer = setInterval(() => {
 
   // ── DISCONNECT ──
   socket.on("disconnect", () => {
+    // If this socket was a host of a pending custom room, remove it
+    for (const code of Object.keys(customRooms)) {
+      if (customRooms[code].hostSocketId === socket.id) {
+        delete customRooms[code];
+      }
+    }
+
     if (waitingPlayer && waitingPlayer.socketId === socket.id) {
       waitingPlayer = null;
     }
@@ -301,8 +423,8 @@ rooms[roomId].timer = setInterval(() => {
     }
 
     delete socketToRoom[socket.id];
-    activeUsersCount = Math.max(0, activeUsersCount - 1); // Subtract 1 (never go below 0)
-io.emit("activeUsersUpdate", activeUsersCount); // Tell ALL players the new number
+    activeUsersCount = Math.max(0, activeUsersCount - 1);
+    io.emit("activeUsersUpdate", activeUsersCount);
     console.log("Socket disconnected:", socket.id);
   });
 });
@@ -310,6 +432,9 @@ io.emit("activeUsersUpdate", activeUsersCount); // Tell ALL players the new numb
 function clearRoom(roomId) {
   if (rooms[roomId]) {
     clearInterval(rooms[roomId].timer);
+    if (rooms[roomId].firstMoveTimer) {
+      clearTimeout(rooms[roomId].firstMoveTimer);
+    }
     delete rooms[roomId];
   }
 }
