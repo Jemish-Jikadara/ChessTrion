@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+
+
 
 const pageStyles = `
 @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Orbitron:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap');
@@ -381,8 +383,26 @@ const pageStyles = `
 `;
 
 const Login = () => {
-  const navigate = useNavigate();
-  const { login } = useAuth();
+ const navigate = useNavigate();
+  const location = useLocation();
+  const { login, checkAuth } = useAuth();
+  // ✅ Google token handling
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const token = params.get('token');
+    const error = params.get('error');
+
+    if (token) {
+      localStorage.setItem('authToken', token);
+      checkAuth?.();
+      navigate('/profile', { replace: true });
+      return;
+    }
+
+    if (error === 'google_failed') {
+      console.error('Google login failed');
+    }
+  }, [location.search, navigate, checkAuth]);
 
   const [formData, setFormData] = useState({
     email: '',
@@ -525,6 +545,34 @@ const Login = () => {
             <p className="login-switch">
               New to ChessTrion? <Link to="/register">Create account</Link>
             </p>
+            <a
+  href={`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/auth/google`}
+  className="google-btn"
+  style={{
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '10px',
+    width: '100%',
+    padding: '13px 16px',
+    marginTop: '16px',
+    background: 'rgba(255,255,255,0.06)',
+    border: '1px solid rgba(255,255,255,0.15)',
+    borderRadius: '6px',
+    color: '#fff',
+    textDecoration: 'none',
+    fontWeight: '600',
+    fontSize: '14px',
+    transition: 'all 0.2s ease',
+  }}
+>
+  <img
+    src="https://www.google.com/favicon.ico"
+    alt="Google"
+    style={{ width: '18px', height: '18px' }}
+  />
+  Sign in with Google
+</a>
           </div>
         </div>
       </main>

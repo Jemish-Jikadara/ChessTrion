@@ -11,6 +11,8 @@ const { google } = require("googleapis");
 const sendEmail = require("../utils/sendEmail");
 const User = require("../models/User"); 
 const router = express.Router();
+const passport = require("passport");
+const jwt = require("jsonwebtoken");
 function handleUpload(req, res, next) {
   upload.single("profileImage")(req, res, function (err) {
     if (err) {
@@ -307,5 +309,52 @@ router.post("/resend-verification", async (req, res) => {
     return res.status(500).json({ success: false, message: "Something went wrong." });
   }
 });
+
+// ── GOOGLE LOGIN (Step 1: redirect to Google) ──────────
+router.get(
+  "/auth/google",
+  passport.authenticate("google", {
+    scope: ["profile", "email"],
+  })
+);
+
+// ── GOOGLE LOGIN CALLBACK (Step 2: Google sends user back) ──
+router.get(
+  "/auth/google/callback",
+  passport.authenticate("google", {
+    failureRedirect: `${process.env.CLIENT_URL}/login?error=google_failed`,
+    session: false,
+  }),
+  (req, res) => {
+    try {
+      const user = req.user;
+
+      // JWT generate karo (same structure jo loginUser me hai)
+      const token = jwt.sign(
+        {
+          id: user._id,
+          username: user.username,
+          email: user.email,
+          role: user.role,
+          rapidRating: user.rapidRating,
+          blitzRating: user.blitzRating,
+          bulletRating: user.bulletRating,
+          boardTheme: user.boardTheme,
+          profileImage: user.profileImage,
+        },
+        process.env.JWT_SECRET || "chessmasterjwtsecret",
+        { expiresIn: "7d" }
+      );
+
+      // Frontend pe redirect karo token ke saath
+      const frontendUrl = process.env.CLIENT_URL || "http://localhost:5173";
+      return res.redirect(`${frontendUrl}/login?token=${token}`);
+    } catch (err) {
+      console.error("Google callback error:", err);
+      const frontendUrl = process.env.CLIENT_URL || "http://localhost:5173";
+      return res.redirect(`${frontendUrl}/login?error=google_failed`);
+    }
+  }
+);
 
 module.exports = router;

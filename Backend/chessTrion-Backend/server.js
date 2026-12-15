@@ -11,6 +11,8 @@ const cors = require("cors");
 
 const connectDB = require("./src/config/db");
 const authRoutes = require("./src/routes/authRoutes");
+const passport = require("passport");
+require("./src/config/passport");
 const gameRoutes = require("./src/routes/gameRoutes");
 const pageRoutes = require("./src/routes/pageRoutes");
 const settingsRoutes = require("./src/routes/settingsRoutes");
@@ -22,6 +24,7 @@ const server = http.createServer(app);
 
 const allowedOrigins = [
   "https://chesstrion-frontend.vercel.app",
+  "https://chesstrion.vercel.app",
   "http://localhost:5173",
   "http://localhost:3000",
   "https://localhost",
@@ -47,21 +50,21 @@ app.use(
   }),
 );
 
-app.use(
-  session({
-    secret: process.env.SESSION_SECRET || "ChessTrionsecret",
-    resave: false,
-    saveUninitialized: false,
-    proxy: true,
-    store: MongoStore.create({ mongoUrl: process.env.MONGO_URI }),
-    cookie: {
-      maxAge: 1000 * 60 * 60 * 24 * 7,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-    },
-  }),
-);
+app.use(session({
+  secret: process.env.SESSION_SECRET || "ChessTrionsecret",
+  resave: false,
+  saveUninitialized: false,
+  proxy: true,
+  store: MongoStore.create({ mongoUrl: process.env.MONGO_URI }),
+  cookie: {
+  maxAge: 1000 * 60 * 60 * 24 * 7,
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
+}
+}));
+app.use(passport.initialize());
+app.use(passport.session());
 app.get("/health", (req, res) => {
   res.status(200).json({
     success: true,
