@@ -11,6 +11,8 @@ const cors = require("cors");
 
 const connectDB = require("./src/config/db");
 const authRoutes = require("./src/routes/authRoutes");
+const passport = require("passport");
+require("./src/config/passport");
 const gameRoutes = require("./src/routes/gameRoutes");
 const pageRoutes = require("./src/routes/pageRoutes");
 const settingsRoutes = require("./src/routes/settingsRoutes");
@@ -58,6 +60,8 @@ app.use(session({
   sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
 }
 }));
+app.use(passport.initialize());
+app.use(passport.session());
 app.get("/health", (req, res) => {
   res.status(200).json({
     success: true,

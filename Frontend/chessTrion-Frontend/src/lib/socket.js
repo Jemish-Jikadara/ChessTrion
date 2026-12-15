@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = 'https://chess-master-algd.onrender.com/';
+const SOCKET_URL = 'https://chesstrion-backend.onrender.com/';
 
 let socket = null;
 
