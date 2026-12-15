@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { PieceSetPreview } from '../components/ChessBoard';
 
 const THEMES = [
   { id: 'classic', name: 'Classic', light: '#f0d9b5', dark: '#b58863' },
@@ -10,13 +11,41 @@ const THEMES = [
   { id: 'ocean', name: 'Ocean', light: '#d6eaf8', dark: '#2e86c1' },
   { id: 'ruby', name: 'Ruby', light: '#f5cba7', dark: '#b91c1c' },
   { id: 'walnut', name: 'Walnut', light: '#e8d5b0', dark: '#6b4226' },
+  { id: 'lavender', name: 'Lavender', light: '#eee7ff', dark: '#8064a2' },
+  { id: 'coral', name: 'Coral', light: '#ffe1d6', dark: '#e76f51' },
+  { id: 'slate', name: 'Slate', light: '#dce3ea', dark: '#526477' },
+  { id: 'mint', name: 'Mint', light: '#e0f2e9', dark: '#4d8c71' },
+  { id: 'sunset', name: 'Sunset', light: '#ffe3b3', dark: '#d46b45' },
+  { id: 'sand', name: 'Sand', light: '#f6edcf', dark: '#ae9562' },
+  { id: 'cyberpunk', name: 'Cyberpunk', light: '#e8d7ff', dark: '#6d28a8' },
+  { id: 'ice', name: 'Ice', light: '#e5f7ff', dark: '#62a6c4' },
+  { id: 'grape', name: 'Grape', light: '#eadcf5', dark: '#76518f' },
+  { id: 'rose', name: 'Rose', light: '#ffe4ec', dark: '#ba657f' },
 ];
+
+const PIECE_STYLES = [
+  { id: 'classic', name: 'Classic' },
+  { id: 'gothic', name: 'Gothic' },
+  { id: 'imperial', name: 'Imperial' },
+  { id: 'loop', name: 'Loop' },
+  { id: 'mecha', name: 'Mecha' },
+  { id: 'mochi', name: 'Mochi' },
+  { id: 'opal', name: 'Opal' },
+  { id: 'pharaoh', name: 'Pharaoh' },
+  { id: 'shogun', name: 'Shogun' },
+  { id: 'spire', name: 'Spire' },
+  { id: 'backend', name: 'Backend' },
+];
+
+function normalizePieceStyle(pieceStyle) {
+  return PIECE_STYLES.some(({ id }) => id === pieceStyle) ? pieceStyle : 'classic';
+}
 
 const SIDEBAR_ITEMS = [
   { id: 'theme', icon: '◆', label: 'Board Theme', desc: 'Chessboard colors' },
   { id: 'background', icon: '▣', label: 'Background', desc: 'Page background', soon: true },
-  { id: 'pieces', icon: '♟', label: 'Pieces', desc: 'Piece style & design', soon: true },
-  { id: 'sound', icon: '♪', label: 'Sound', desc: 'Move & game sounds', soon: true },
+  { id: 'pieces', icon: '♟', label: 'Pieces', desc: 'Piece style & design' },
+  { id: 'sound', icon: '♪', label: 'Sound', desc: 'Move & game sounds' },
   { id: 'notifications', icon: '◈', label: 'Notifications', desc: 'Alerts & emails', soon: true },
   { id: 'privacy', icon: '◇', label: 'Privacy', desc: 'Visibility settings', soon: true },
   { id: 'account', icon: '⚙', label: 'Account', desc: 'Logout & delete' },
@@ -24,8 +53,6 @@ const SIDEBAR_ITEMS = [
 
 const COMING_SOON_COPY = {
   background: { icon: '▣', title: 'Background', text: 'Background customization will be available in a future update. Stay tuned!' },
-  pieces: { icon: '♟', title: 'Piece Style', text: 'Multiple piece sets (Classic, Modern, Neo, etc.) will be added soon.' },
-  sound: { icon: '♪', title: 'Sound Settings', text: 'Sound effects for moves, captures, check, and game end will be added.' },
   notifications: { icon: '◈', title: 'Notifications', text: 'Email alerts for friend requests, game invites, and match results coming soon.' },
   privacy: { icon: '◇', title: 'Privacy', text: 'Profile visibility, game history privacy, and block user features coming soon.' },
 };
@@ -33,26 +60,60 @@ const COMING_SOON_COPY = {
 const Settings = () => {
   const { user, logout, checkAuth } = useAuth();
   const navigate = useNavigate();
+  const preferenceKey = (name) => `chesstrion:${user?.id || user?._id || 'guest'}:${name}`;
 
   const [activeSection, setActiveSection] = useState('theme');
-  const [activeTheme, setActiveTheme] = useState(user?.boardTheme || 'classic');
+  const [activeTheme, setActiveTheme] = useState(localStorage.getItem(preferenceKey('boardTheme')) || user?.boardTheme || 'classic');
+  const [activePieceStyle, setActivePieceStyle] = useState(
+    normalizePieceStyle(localStorage.getItem(preferenceKey('pieceStyle')) || user?.pieceStyle)
+  );
+  const [soundEnabled, setSoundEnabled] = useState(
+    localStorage.getItem(preferenceKey('moveSoundsEnabled')) === null
+      ? user?.moveSoundsEnabled !== false
+      : localStorage.getItem(preferenceKey('moveSoundsEnabled')) === 'true'
+  );
   const [showSaved, setShowSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
   const handleSelectTheme = async (themeId) => {
     setActiveTheme(themeId);
+    localStorage.setItem(preferenceKey('boardTheme'), themeId);
+    setShowSaved(true);
+    setSaveError('');
     try {
       const res = await api.post('/api/settings/theme', { boardTheme: themeId });
-      if (res.data.success) {
-        setShowSaved(true);
-        setTimeout(() => setShowSaved(false), 2000);
-        checkAuth();
-      }
+      if (!res.data.success) throw new Error(res.data.message || 'Account sync failed.');
+      checkAuth();
     } catch (err) {
       console.error('Theme save failed:', err);
+      setSaveError(`Theme is active on this device, but account sync failed: ${err?.response?.data?.message || err.message}`);
     }
+    setTimeout(() => setShowSaved(false), 2000);
+  };
+
+  const savePreference = async (preference) => {
+    if (preference.pieceStyle) {
+      setActivePieceStyle(preference.pieceStyle);
+      localStorage.setItem(preferenceKey('pieceStyle'), preference.pieceStyle);
+    }
+    if (typeof preference.moveSoundsEnabled === 'boolean') {
+      setSoundEnabled(preference.moveSoundsEnabled);
+      localStorage.setItem(preferenceKey('moveSoundsEnabled'), String(preference.moveSoundsEnabled));
+    }
+    setShowSaved(true);
+    setSaveError('');
+    try {
+      const res = await api.post('/api/settings/preferences', preference);
+      if (!res.data.success) throw new Error(res.data.message || 'Could not save your preference.');
+      checkAuth();
+    } catch (err) {
+      console.error('Preference save failed:', err);
+      setSaveError(`Preference is active on this device, but account sync failed: ${err?.response?.data?.message || err.message}`);
+    }
+    setTimeout(() => setShowSaved(false), 2000);
   };
 
   const handleConfirmDelete = async () => {
@@ -391,11 +452,18 @@ const Settings = () => {
         }
 
         .theme-card {
+          display:block;
+          width:100%;
           position:relative;
           border:2px solid rgba(0,229,255,.22);
           border-radius:6px;
+          padding:0;
           overflow:hidden;
           cursor:pointer;
+          color:inherit;
+          font:inherit;
+          text-align:center;
+          appearance:none;
           transition:border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
           background:rgba(0,229,255,.03);
         }
@@ -452,6 +520,86 @@ const Settings = () => {
           text-transform:uppercase;
           font-weight:700;
           border-top:1px solid rgba(0,229,255,.15);
+        }
+
+        .piece-style-grid {
+          display:grid;
+          grid-template-columns:repeat(auto-fill, minmax(140px,1fr));
+          gap:12px;
+          margin-top:18px;
+        }
+
+        .piece-style-card {
+          display:flex;
+          min-height:128px;
+          flex-direction:column;
+          align-items:center;
+          justify-content:center;
+          gap:10px;
+          border:2px solid rgba(0,229,255,.22);
+          border-radius:6px;
+          background:rgba(0,229,255,.03);
+          color:var(--h-text);
+          cursor:pointer;
+          font-family:var(--h-font-tech);
+          font-size:12px;
+          font-weight:700;
+          letter-spacing:.12em;
+          text-transform:uppercase;
+          transition:border-color .2s ease, transform .15s ease, box-shadow .2s ease;
+        }
+
+        .piece-style-card:hover,
+        .piece-style-card.active {
+          border-color:var(--h-cyan);
+          box-shadow:0 0 20px rgba(0,229,255,.3);
+          transform:translateY(-2px);
+        }
+
+        .piece-style-preview {
+          display:flex;
+          align-items:center;
+          gap:6px;
+        }
+
+        .piece-style-preview img {
+          width:42px;
+          height:42px;
+          object-fit:contain;
+        }
+
+        .sound-setting {
+          display:flex;
+          align-items:center;
+          justify-content:space-between;
+          gap:18px;
+          margin-top:20px;
+          padding:18px;
+          border:1px solid rgba(0,229,255,.22);
+          border-radius:6px;
+          background:rgba(0,229,255,.03);
+          color:var(--h-text);
+        }
+
+        .sound-setting label {
+          display:flex;
+          align-items:center;
+          gap:12px;
+          font-family:var(--h-font-tech);
+          font-weight:700;
+        }
+
+        .sound-setting input {
+          width:20px;
+          height:20px;
+          accent-color:var(--h-cyan);
+        }
+
+        .settings-save-error {
+          margin-top:16px;
+          color:var(--h-pink-2);
+          font-family:var(--h-font-tech);
+          font-size:12px;
         }
 
         #saveStatus {
@@ -813,29 +961,80 @@ const Settings = () => {
                   </div>
                   <div className="theme-grid">
                     {THEMES.map((theme) => (
-                      <div
+                      <button
+                        type="button"
+                        aria-pressed={activeTheme === theme.id}
                         key={theme.id}
                         className={`theme-card ${activeTheme === theme.id ? 'active' : ''}`}
                         onClick={() => handleSelectTheme(theme.id)}
                       >
-                        <div className="theme-preview">
+                        <span className="theme-preview">
                           {Array.from({ length: 16 }, (_, i) => (
-                            <div
+                            <span
                               key={i}
                               className="theme-preview-sq"
                               style={{ background: (Math.floor(i / 4) + i) % 2 === 0 ? theme.light : theme.dark }}
                             />
                           ))}
-                        </div>
-                        <div className="theme-name">{theme.name}</div>
-                      </div>
+                        </span>
+                        <span className="theme-name">{theme.name}</span>
+                      </button>
                     ))}
                   </div>
                   {showSaved && <div id="saveStatus">✓ Theme saved!</div>}
+                  {saveError && <p className="settings-save-error" role="alert">{saveError}</p>}
                 </div>
               )}
 
-              {['background', 'pieces', 'sound', 'notifications', 'privacy'].includes(activeSection) && (
+              {activeSection === 'pieces' && (
+                <div className="content-section active">
+                  <div className="section-header">
+                    <h2>Piece Style</h2>
+                    <p>Choose from ten distinct image-based piece sets. Your choice is saved to your account.</p>
+                  </div>
+                  <div className="piece-style-grid">
+                    {PIECE_STYLES.map((style) => (
+                      <button
+                        key={style.id}
+                        type="button"
+                        aria-pressed={activePieceStyle === style.id}
+                        className={`piece-style-card ${activePieceStyle === style.id ? 'active' : ''}`}
+                        onClick={() => savePreference({ pieceStyle: style.id })}
+                      >
+                        <PieceSetPreview pieceTheme={style.id} />
+                        {style.name}
+                      </button>
+                    ))}
+                  </div>
+                  {showSaved && <div id="saveStatus">✓ Preference saved!</div>}
+                  {saveError && <p className="settings-save-error" role="alert">{saveError}</p>}
+                </div>
+              )}
+
+              {activeSection === 'sound' && (
+                <div className="content-section active">
+                  <div className="section-header">
+                    <h2>Move Sounds</h2>
+                    <p>Play distinct sounds for moves, captures, and check in local, bot, and online games.</p>
+                  </div>
+                  <div className="sound-setting">
+                    <label htmlFor="move-sounds-enabled">
+                      <input
+                        id="move-sounds-enabled"
+                        type="checkbox"
+                        checked={soundEnabled}
+                        onChange={(event) => savePreference({ moveSoundsEnabled: event.target.checked })}
+                      />
+                      Enable move sounds
+                    </label>
+                    <span>{soundEnabled ? 'On' : 'Off'}</span>
+                  </div>
+                  {showSaved && <div id="saveStatus">✓ Preference saved!</div>}
+                  {saveError && <p className="settings-save-error" role="alert">{saveError}</p>}
+                </div>
+              )}
+
+              {['background', 'notifications', 'privacy'].includes(activeSection) && (
                 <div className="content-section active">
                   <div className="section-header">
                     <h2>{COMING_SOON_COPY[activeSection].title}</h2>

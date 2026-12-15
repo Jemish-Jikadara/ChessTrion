@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chess } from '../lib/chessjs';
 import { getSocket } from '../lib/socket';
 import api from '../api/axios';
+import { playChessMoveSound } from './useChessGame';
 
 function formatTime(seconds) {
   const s = Math.max(0, seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export default function useOnlineGame({ user } = {}) {
+export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoundsEnabled !== false } = {}) {
   const gameRef = useRef(new Chess());
   const socketRef = useRef(null);
   const savedRef = useRef({
@@ -95,6 +96,7 @@ export default function useOnlineGame({ user } = {}) {
   }, [finish]);
 
   const afterMove = useCallback((move) => {
+    playChessMoveSound(move, moveSoundsEnabled);
     setLastMove({ from: move.from, to: move.to });
     setSelectedSquare(null);
     setLegalMoves([]);
@@ -102,7 +104,7 @@ export default function useOnlineGame({ user } = {}) {
     if (gameRef.current.history().length >= 2) setShowAbort(false);
     if (gameRef.current.history().length >= 30) setCanOfferDraw(true);
     checkGameOver();
-  }, [refresh, checkGameOver]);
+  }, [refresh, checkGameOver, moveSoundsEnabled]);
 
   useEffect(() => {
     if (invalid) return undefined;

@@ -24,6 +24,8 @@ function sessionUserFromDoc(user) {
     blitzRating: user.blitzRating,
     bulletRating: user.bulletRating,
     boardTheme: user.boardTheme,
+    pieceStyle: user.pieceStyle,
+    moveSoundsEnabled: user.moveSoundsEnabled,
     profileImage: user.profileImage
   };
 }
@@ -340,59 +342,138 @@ async function getPublicProfile(req, res) {
 async function showStatus(req, res) {
   try {
     const userId = req.session.user.id;
-    const [rating, statistic] = await Promise.all([
+    const period = req.query.period || "all";
+    const periodDays = { "7d": 7, "30d": 30, "90d": 90, "1y": 365 };
+    if (period !== "all" && !periodDays[period]) {
+      return res.status(400).json({ success: false, message: "Invalid stats period." });
+    }
+
+    const gameQuery = {
+      $or: [{ whiteUser: userId }, { blackUser: userId }]
+    };
+    const ratedGameQuery = {
+      $or: [
+        { whiteUser: userId, blackUser: { $exists: true, $nin: [null, userId] } },
+        { blackUser: userId, whiteUser: { $exists: true, $nin: [null, userId] } }
+      ]
+    };
+    if (period !== "all") {
+      const since = new Date();
+      since.setDate(since.getDate() - periodDays[period]);
+      gameQuery.createdAt = { $gte: since };
+    }
+
+    const [rating, statistic, games, ratingGames] = await Promise.all([
       Rating.findOne({ user: userId }).lean(),
-      Statistic.findOne({ user: userId }).lean()
+      Statistic.findOne({ user: userId }).lean(),
+      Game.find(gameQuery)
+        .select("whiteUser blackUser winner timeMode createdAt")
+        .sort({ createdAt: 1 })
+        .lean(),
+      period === "all"
+        ? Game.find(gameQuery).select("whiteUser blackUser timeMode createdAt").sort({ createdAt: 1 }).lean()
+        : Game.find(ratedGameQuery).select("whiteUser blackUser timeMode createdAt").sort({ createdAt: 1 }).lean()
     ]);
 
     if (!rating || !statistic) {
       return res.status(404).json({ success: false, message: "No stats found yet." });
     }
 
-    const totalGames = statistic.gamesPlayed || 0;
+    const totals = {
+      rapid: { games: 0, wins: 0, losses: 0, draws: 0 },
+      blitz: { games: 0, wins: 0, losses: 0, draws: 0 },
+      bullet: { games: 0, wins: 0, losses: 0, draws: 0 }
+    };
+    for (const game of games) {
+      if (!totals[game.timeMode]) continue;
+      const playerColor = String(game.whiteUser) === String(userId) ? "white" : "black";
+      const result = game.winner === "draw" ? "draw" : game.winner === playerColor ? "wins" : "losses";
+      totals[game.timeMode].games += 1;
+      totals[game.timeMode][result] += 1;
+    }
 
-    const winRate = totalGames === 0 ? 0 : Math.round((statistic.wins / totalGames) * 100);
-    const rapidWinRate = statistic.rapidGames === 0 ? 0 : Math.round((statistic.rapidWins / statistic.rapidGames) * 100);
-    const blitzWinRate = statistic.blitzGames === 0 ? 0 : Math.round((statistic.blitzWins / statistic.blitzGames) * 100);
-    const bulletWinRate = statistic.bulletGames === 0 ? 0 : Math.round((statistic.bulletWins / statistic.bulletGames) * 100);
+    if (period === "all" && games.length === 0) {
+      for (const mode of Object.keys(totals)) {
+        for (const metric of Object.keys(totals[mode])) {
+          totals[mode][metric] = statistic[`${mode}${metric.charAt(0).toUpperCase()}${metric.slice(1)}`] || 0;
+        }
+      }
+    }
+
+    const withWinRate = Object.fromEntries(
+      Object.entries(totals).map(([mode, values]) => [
+        mode,
+        { ...values, winRate: values.games ? Math.round((values.wins / values.games) * 100) : 0 }
+      ])
+    );
+    const totalGames = Object.values(totals).reduce((sum, values) => sum + values.games, 0);
+    const wins = Object.values(totals).reduce((sum, values) => sum + values.wins, 0);
+    const losses = Object.values(totals).reduce((sum, values) => sum + values.losses, 0);
+    const draws = Object.values(totals).reduce((sum, values) => sum + values.draws, 0);
+    const historyFor = (mode) => {
+      const history = rating[`${mode}History`] || [];
+      if (period === "all") return history;
+      const dates = rating[`${mode}HistoryDates`] || [];
+      const historyStart = history.length - dates.length;
+      const legacyRatingCount = Math.max(0, historyStart - 1);
+      const firstDatedRating = dates.length ? new Date(dates[0]) : null;
+      const legacyGames = ratingGames
+        .filter((game) => game.timeMode === mode)
+        .filter((game) => !firstDatedRating || new Date(game.createdAt) < firstDatedRating)
+        .slice(0, legacyRatingCount);
+      const points = legacyGames.map((game, index) => ({
+        date: game.createdAt,
+        rating: history[index + 1]
+      }));
+
+      history.slice(historyStart).forEach((value, index) => {
+        points.push({ date: dates[index], rating: value });
+      });
+
+      const since = new Date();
+      since.setDate(since.getDate() - periodDays[period]);
+      return points
+        .filter((point) => point.date && new Date(point.date) >= since)
+        .map((point) => point.rating);
+    };
 
     res.json({
       success: true,
-      rapidRating: rating.rapidRating,
-      blitzRating: rating.blitzRating,
-      bulletRating: rating.bulletRating,
+      rapidRating: rating.rapidRating || 1200,
+      blitzRating: rating.blitzRating || 1200,
+      bulletRating: rating.bulletRating || 1200,
 
-      wins: statistic.wins,
-      losses: statistic.losses,
-      draws: statistic.draws,
+      wins,
+      losses,
+      draws,
       gamesPlayed: totalGames,
-      winRate,
+      winRate: totalGames ? Math.round((wins / totalGames) * 100) : 0,
 
       rapidPeak: rating.rapidPeak,
       blitzPeak: rating.blitzPeak,
       bulletPeak: rating.bulletPeak,
 
-      rapidHistory: rating.rapidHistory,
-      blitzHistory: rating.blitzHistory,
-      bulletHistory: rating.bulletHistory,
+      rapidHistory: historyFor("rapid"),
+      blitzHistory: historyFor("blitz"),
+      bulletHistory: historyFor("bullet"),
 
-      rapidGames: statistic.rapidGames,
-      rapidWins: statistic.rapidWins,
-      rapidLosses: statistic.rapidLosses,
-      rapidDraws: statistic.rapidDraws,
-      rapidWinRate,
+      rapidGames: withWinRate.rapid.games,
+      rapidWins: withWinRate.rapid.wins,
+      rapidLosses: withWinRate.rapid.losses,
+      rapidDraws: withWinRate.rapid.draws,
+      rapidWinRate: withWinRate.rapid.winRate,
 
-      blitzGames: statistic.blitzGames,
-      blitzWins: statistic.blitzWins,
-      blitzLosses: statistic.blitzLosses,
-      blitzDraws: statistic.blitzDraws,
-      blitzWinRate,
+      blitzGames: withWinRate.blitz.games,
+      blitzWins: withWinRate.blitz.wins,
+      blitzLosses: withWinRate.blitz.losses,
+      blitzDraws: withWinRate.blitz.draws,
+      blitzWinRate: withWinRate.blitz.winRate,
 
-      bulletGames: statistic.bulletGames,
-      bulletWins: statistic.bulletWins,
-      bulletLosses: statistic.bulletLosses,
-      bulletDraws: statistic.bulletDraws,
-      bulletWinRate
+      bulletGames: withWinRate.bullet.games,
+      bulletWins: withWinRate.bullet.wins,
+      bulletLosses: withWinRate.bullet.losses,
+      bulletDraws: withWinRate.bullet.draws,
+      bulletWinRate: withWinRate.bullet.winRate
     });
   } catch (err) {
     console.error("Show status error:", err);

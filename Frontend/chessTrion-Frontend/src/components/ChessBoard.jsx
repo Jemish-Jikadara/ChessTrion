@@ -1,11 +1,63 @@
 import { useMemo } from 'react';
 
 const PIECE_IMAGES = {
-  wp: 'white-pawn', wr: 'white-rook', wn: 'white-knight',
-  wb: 'white-bishop', wq: 'white-queen', wk: 'white-king',
-  bp: 'black-pawn', br: 'black-rook', bn: 'black-knight',
-  bb: 'black-bishop', bq: 'black-queen', bk: 'black-king',
+  classic: {}, gothic: {}, imperial: {}, loop: {}, mecha: {},
+  mochi: {}, opal: {}, pharaoh: {}, shogun: {}, spire: {}, backend: {},
 };
+
+const PIECE_SET_IDS = Object.keys(PIECE_IMAGES);
+const PIECE_SET_FILES = import.meta.glob('../../../../Final_Pieces/*/*.png', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+const BACKEND_PIECE_FILES = import.meta.glob(
+  '../../../../Backend/chessTrion-Backend/public/images/pieces/*.png',
+  { eager: true, query: '?url', import: 'default' }
+);
+const BACKEND_PIECE_TYPES = {
+  bishop: 'B', king: 'K', knight: 'N', pawn: 'P', queen: 'Q', rook: 'R',
+};
+
+Object.entries(PIECE_SET_FILES).forEach(([path, imageUrl]) => {
+  const match = path.match(/Final_Pieces\/([^/]+)\/([bw][KQRBNP])\.png$/);
+  if (!match) return;
+
+  const [, setName, pieceCode] = match;
+  const pieceSet = PIECE_IMAGES[setName.toLowerCase()];
+  if (pieceSet) pieceSet[pieceCode] = imageUrl;
+});
+
+Object.entries(BACKEND_PIECE_FILES).forEach(([path, imageUrl]) => {
+  const match = path.match(/pieces\/(black|white)-(bishop|king|knight|pawn|queen|rook)\.png$/);
+  if (!match) return;
+
+  const [, color, type] = match;
+  PIECE_IMAGES.backend[`${color === 'white' ? 'w' : 'b'}${BACKEND_PIECE_TYPES[type]}`] = imageUrl;
+});
+
+PIECE_SET_IDS.forEach((setId) => {
+  if (Object.keys(PIECE_IMAGES[setId]).length !== 12) {
+    throw new Error(`Piece set "${setId}" must contain all 12 piece images.`);
+  }
+});
+
+function normalizePieceStyle(pieceTheme) {
+  return PIECE_SET_IDS.includes(pieceTheme) ? pieceTheme : 'classic';
+}
+
+function getPieceImageUrl(pieceTheme, pieceCode) {
+  return PIECE_IMAGES[normalizePieceStyle(pieceTheme)][pieceCode];
+}
+
+export function PieceSetPreview({ pieceTheme }) {
+  return (
+    <span className="piece-style-preview">
+      <img src={getPieceImageUrl(pieceTheme, 'wK')} alt="" />
+      <img src={getPieceImageUrl(pieceTheme, 'bN')} alt="" />
+    </span>
+  );
+}
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
@@ -16,6 +68,16 @@ const THEMES = {
   ocean: { light: '#d6eaf8', dark: '#2e86c1' },
   ruby: { light: '#f5cba7', dark: '#b91c1c' },
   walnut: { light: '#e8d5b0', dark: '#6b4226' },
+  lavender: { light: '#eee7ff', dark: '#8064a2' },
+  coral: { light: '#ffe1d6', dark: '#e76f51' },
+  slate: { light: '#dce3ea', dark: '#526477' },
+  mint: { light: '#e0f2e9', dark: '#4d8c71' },
+  sunset: { light: '#ffe3b3', dark: '#d46b45' },
+  sand: { light: '#f6edcf', dark: '#ae9562' },
+  cyberpunk: { light: '#e8d7ff', dark: '#6d28a8' },
+  ice: { light: '#e5f7ff', dark: '#62a6c4' },
+  grape: { light: '#eadcf5', dark: '#76518f' },
+  rose: { light: '#ffe4ec', dark: '#ba657f' },
 };
 
 function squareName(row, col) {
@@ -32,6 +94,7 @@ export default function ChessBoard({
   displayBoard = null,
   checkedSquare = null,
   theme = 'classic',
+  pieceTheme = 'classic',
   disabled = false,
   onSquareClick,
   onDragStart,
@@ -132,7 +195,7 @@ export default function ChessBoard({
             )}
             {piece && (
               <img
-                src={`/images/pieces/${PIECE_IMAGES[piece.color + piece.type]}.png`}
+                src={getPieceImageUrl(pieceTheme, piece.color + piece.type.toUpperCase())}
                 alt={piece.type}
                 draggable={!disabled}
                 onDragStart={(e) => onDragStart && onDragStart(e, name, piece)}

@@ -88,8 +88,28 @@ const userSchema = new mongoose.Schema(
     },
     boardTheme: {
       type: String,
-      enum: ["classic", "midnight", "forest", "ocean", "ruby", "walnut"],
+      enum: [
+        "classic", "midnight", "forest", "ocean", "ruby", "walnut",
+        "lavender", "coral", "slate", "mint", "sunset", "sand",
+        "cyberpunk", "ice", "grape", "rose"
+      ],
       default: "classic"
+    },
+    pieceStyle: {
+      type: String,
+      enum: [
+        "classic", "neon", "gold", "ice", "ruby", "emerald",
+        "sapphire", "violet", "copper", "monochrome", "arcade",
+        "cathedral", "clover", "falcon", "metro", "onyx",
+        "pearl", "prism", "regent", "scroll", "gothic", "imperial",
+        "loop", "mecha", "mochi", "opal", "pharaoh", "shogun", "spire",
+        "backend"
+      ],
+      default: "classic"
+    },
+    moveSoundsEnabled: {
+      type: Boolean,
+      default: true
     },
   },
   { timestamps: true }
