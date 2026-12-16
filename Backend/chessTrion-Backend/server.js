@@ -100,6 +100,9 @@ let activeUsersCount = 0;
 const rooms = {};
 const socketToRoom = {};
 const customRooms = {}; // 8-digit code -> { hostSocketId, hostPlayer, timeControl, createdAt }
+// ── GLOBAL CHAT (memory-based, last 100 messages) ──
+const globalChat = []; // { id, sender, message, timestamp, avatar }
+const GLOBAL_CHAT_LIMIT = 100;
 
 // ── Generate a unique 8-digit numeric room code ────────────────
 function generateRoomCode() {
@@ -178,6 +181,7 @@ io.on("connection", (socket) => {
   console.log("Socket connected:", socket.id);
   activeUsersCount++;
   io.emit("activeUsersUpdate", activeUsersCount);
+  socket.emit("globalChatHistory", globalChat);
 
   // ── EXISTING: MATCHMAKING ──
   socket.on("findMatch", ({ player, timeControl }) => {
@@ -402,6 +406,30 @@ io.on("connection", (socket) => {
     io.to(roomId).emit("chatMessage", chatMsg);
       console.log("✅ Emitted to room:", roomId);
 
+  });
+    // ── GLOBAL CHAT ──
+  socket.on("sendGlobalMessage", ({ sender, message, avatar }) => {
+    const text = String(message || "").trim().slice(0, 300);
+    if (!text) return;
+    if (!sender) return;
+
+    const chatMsg = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      sender: String(sender).slice(0, 30),
+      avatar: avatar || sender.charAt(0).toUpperCase(),
+      message: text,
+      timestamp: Date.now(),
+    };
+
+    globalChat.push(chatMsg);
+
+    // Limit: purane messages hatao (max 100)
+    if (globalChat.length > GLOBAL_CHAT_LIMIT) {
+      globalChat.shift();
+    }
+
+    // Sabhi connected users ko bhejo
+    io.emit("globalMessage", chatMsg);
   });
 
   // ── RESIGN ──

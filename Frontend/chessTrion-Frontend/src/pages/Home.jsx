@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import useGlobalChat from '../hooks/useGlobalChat';
 import { Link } from 'react-router-dom';
 import { getSocket } from '../lib/socket';
 import api from '../api/axios';
 
-/* =========================================================
-   STYLES
-   ========================================================= */
 const pageStyles = `
 @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Orbitron:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap');
 
@@ -38,7 +36,6 @@ const pageStyles = `
   min-height:100vh;
 }
 
-/* Animated grid backdrop */
 .h-page::before{
   content:'';
   position:fixed;
@@ -54,7 +51,6 @@ const pageStyles = `
   animation:h-grid 24s linear infinite;
 }
 
-/* Ambient glows */
 .h-page::after{
   content:'';
   position:fixed;
@@ -80,9 +76,6 @@ const pageStyles = `
   margin:0 auto;
 }
 
-/* =========================================================
-   TICKER
-   ========================================================= */
 .h-ticker{
   border-bottom:1px solid var(--h-line);
   background:rgba(5,5,16,0.85);
@@ -150,9 +143,6 @@ const pageStyles = `
   50%{ opacity:.25; }
 }
 
-/* =========================================================
-   NAV
-   ========================================================= */
 .h-nav{
   position:sticky;
   top:0;
@@ -253,9 +243,6 @@ const pageStyles = `
   gap:10px;
 }
 
-/* =========================================================
-   BUTTONS
-   ========================================================= */
 .h-btn{
   display:inline-flex;
   align-items:center;
@@ -335,7 +322,6 @@ const pageStyles = `
     0 0 60px rgba(255,45,149,.35);
 }
 
-/* Corner brackets on buttons */
 .h-corners{
   position:relative;
 }
@@ -357,9 +343,6 @@ const pageStyles = `
   border-left:0; border-top:0;
 }
 
-/* =========================================================
-   HERO — diagonal
-   ========================================================= */
 .h-hero{
   position:relative;
   padding:80px 0 60px;
@@ -373,7 +356,6 @@ const pageStyles = `
   position:relative;
 }
 
-/* Diagonal divider behind hero */
 .h-hero::before{
   content:'';
   position:absolute;
@@ -553,9 +535,6 @@ const pageStyles = `
   letter-spacing:.16em;
 }
 
-/* =========================================================
-   BOARD (HUD style)
-   ========================================================= */
 .h-board-frame{
   position:relative;
   padding:18px;
@@ -570,7 +549,6 @@ const pageStyles = `
     inset 0 0 40px rgba(0,229,255,.05);
 }
 
-/* HUD corner brackets */
 .h-board-frame::before,
 .h-board-frame::after{
   content:'';
@@ -747,9 +725,6 @@ const pageStyles = `
   letter-spacing:.04em;
 }
 
-/* =========================================================
-   SECTION
-   ========================================================= */
 .h-section{
   padding:100px 0;
   position:relative;
@@ -800,7 +775,6 @@ const pageStyles = `
   line-height:1.75;
 }
 
-/* Section label with number */
 .h-section-label{
   display:flex;
   align-items:center;
@@ -825,9 +799,6 @@ const pageStyles = `
   background:linear-gradient(90deg, rgba(0,229,255,.5), transparent);
 }
 
-/* =========================================================
-   GAME MODES — tilted HUD cards
-   ========================================================= */
 .h-modes{
   display:grid;
   grid-template-columns:repeat(3, 1fr);
@@ -945,9 +916,6 @@ const pageStyles = `
   color:var(--h-pink-2);
 }
 
-/* =========================================================
-   FEATURES MARQUEE + GRID
-   ========================================================= */
 .h-marquee{
   position:relative;
   padding:22px 0;
@@ -1031,138 +999,6 @@ const pageStyles = `
   margin:0;
 }
 
-/* =========================================================
-   LEADERBOARD
-   ========================================================= */
-.h-leaderboard{
-  display:grid;
-  grid-template-columns:1fr 1.1fr;
-  gap:52px;
-  align-items:center;
-}
-
-.h-lb-list{
-  border-radius:6px;
-  overflow:hidden;
-  border:1px solid rgba(0,229,255,.3);
-  background:rgba(5,5,16,.75);
-  box-shadow:
-    0 0 40px rgba(0,229,255,.15),
-    inset 0 0 40px rgba(0,229,255,.04);
-}
-
-.h-lb-head{
-  display:grid;
-  grid-template-columns:56px 1fr auto auto;
-  gap:14px;
-  padding:12px 20px;
-  border-bottom:1px solid var(--h-line);
-  font-family:var(--h-font-tech);
-  font-size:10px;
-  font-weight:700;
-  letter-spacing:.22em;
-  text-transform:uppercase;
-  color:var(--h-cyan);
-  background:rgba(0,229,255,.05);
-}
-
-.h-lb-row{
-  display:grid;
-  grid-template-columns:56px 1fr auto auto;
-  align-items:center;
-  gap:14px;
-  padding:16px 20px;
-  border-bottom:1px solid var(--h-line-soft);
-  transition:background .18s ease;
-  position:relative;
-}
-.h-lb-row:last-child{ border-bottom:0; }
-.h-lb-row:hover{
-  background:rgba(0,229,255,.06);
-}
-
-.h-lb-row::before{
-  content:'';
-  position:absolute;
-  left:0; top:0; bottom:0;
-  width:2px;
-  background:var(--h-cyan);
-  transform:scaleY(0);
-  transform-origin:center;
-  transition:transform .2s ease;
-  box-shadow:0 0 12px var(--h-cyan);
-}
-.h-lb-row:hover::before{ transform:scaleY(1); }
-
-.h-lb-rank{
-  font-family:var(--h-font-display);
-  font-size:18px;
-  font-weight:900;
-  color:var(--h-cyan);
-  text-align:center;
-  text-shadow:0 0 12px rgba(0,229,255,.55);
-}
-.h-lb-row:nth-child(2) .h-lb-rank{ color:var(--h-acid); text-shadow:0 0 12px rgba(182,255,60,.55); }
-.h-lb-row:nth-child(3) .h-lb-rank{ color:var(--h-pink-2); text-shadow:0 0 12px rgba(255,45,149,.55); }
-
-.h-lb-player{
-  display:flex;
-  align-items:center;
-  gap:12px;
-}
-
-.h-lb-avatar{
-  width:36px;
-  height:36px;
-  border-radius:6px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-family:var(--h-font-display);
-  font-weight:800;
-  font-size:14px;
-  color:#050510;
-  background:linear-gradient(135deg, var(--h-cyan), var(--h-cyan-3));
-  box-shadow:0 0 14px rgba(0,229,255,.45);
-}
-
-.h-lb-name{
-  font-family:var(--h-font-tech);
-  font-weight:700;
-  font-size:14px;
-  color:#fff;
-  letter-spacing:.06em;
-}
-
-.h-lb-flag{
-  font-size:11px;
-  color:var(--h-muted);
-  font-family:var(--h-font-tech);
-  letter-spacing:.08em;
-}
-
-.h-lb-rating{
-  font-family:var(--h-font-display);
-  font-weight:800;
-  color:#fff;
-  font-size:15px;
-  text-shadow:0 0 10px rgba(0,229,255,.35);
-}
-
-.h-lb-trend{
-  font-family:var(--h-font-tech);
-  font-size:11px;
-  font-weight:800;
-  padding:3px 8px;
-  border-radius:3px;
-  letter-spacing:.06em;
-}
-.h-lb-trend.up{ color:var(--h-acid); background:rgba(182,255,60,.12); border:1px solid rgba(182,255,60,.3); }
-.h-lb-trend.down{ color:var(--h-pink-2); background:rgba(255,45,149,.12); border:1px solid rgba(255,45,149,.3); }
-
-/* =========================================================
-   HOW IT WORKS
-   ========================================================= */
 .h-how{
   background:rgba(8,8,26,.65);
   border-top:1px solid var(--h-line);
@@ -1238,85 +1074,6 @@ const pageStyles = `
   margin:0;
 }
 
-/* =========================================================
-   TESTIMONIALS
-   ========================================================= */
-.h-testimonials{
-  display:grid;
-  grid-template-columns:repeat(3, 1fr);
-  gap:16px;
-}
-
-.h-testimonial{
-  padding:24px 22px;
-  border-radius:6px;
-  background:rgba(0,229,255,.03);
-  border:1px solid rgba(0,229,255,.18);
-  display:flex;
-  flex-direction:column;
-  gap:18px;
-  position:relative;
-  transition:border-color .22s ease, box-shadow .22s ease;
-}
-.h-testimonial:hover{
-  border-color:rgba(255,45,149,.45);
-  box-shadow:0 0 26px rgba(255,45,149,.18);
-}
-
-.h-quote{
-  color:var(--h-soft);
-  font-size:14.5px;
-  line-height:1.7;
-  margin:0;
-}
-
-.h-quote::before{
-  content:'“';
-  color:var(--h-cyan);
-  font-family:var(--h-font-display);
-  font-size:24px;
-  margin-right:4px;
-  text-shadow:0 0 12px rgba(0,229,255,.6);
-}
-
-.h-person{
-  display:flex;
-  align-items:center;
-  gap:12px;
-}
-
-.h-person-avatar{
-  width:40px;
-  height:40px;
-  border-radius:6px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-family:var(--h-font-display);
-  font-weight:800;
-  color:#050510;
-  background:linear-gradient(135deg, var(--h-pink), var(--h-pink-2));
-  box-shadow:0 0 14px rgba(255,45,149,.45);
-}
-
-.h-person-name{
-  font-family:var(--h-font-tech);
-  font-weight:700;
-  font-size:13.5px;
-  color:#fff;
-  letter-spacing:.06em;
-}
-.h-person-meta{
-  font-family:var(--h-font-tech);
-  font-size:11px;
-  color:var(--h-muted);
-  letter-spacing:.1em;
-  text-transform:uppercase;
-}
-
-/* =========================================================
-   CTA
-   ========================================================= */
 .h-cta-section{ padding:110px 0 120px; position:relative; }
 
 .h-cta{
@@ -1357,7 +1114,6 @@ const pageStyles = `
   margin-top:34px;
 }
 
-/* Pulsing CTA button */
 .h-btn-pulse{
   animation:h-pulse-glow 2.4s ease-in-out infinite;
 }
@@ -1376,9 +1132,6 @@ const pageStyles = `
   }
 }
 
-/* =========================================================
-   FOOTER
-   ========================================================= */
 .h-footer{
   border-top:1px solid var(--h-line);
   background:rgba(3,3,10,.9);
@@ -1497,14 +1250,10 @@ const pageStyles = `
   box-shadow:0 0 20px rgba(0,229,255,.4);
 }
 
-/* =========================================================
-   RESPONSIVE
-   ========================================================= */
 @media (max-width:1024px){
   .h-hero::before{ display:none; }
   .h-hero-grid{ grid-template-columns:1fr; gap:52px; }
   .h-hero-copy{ max-width:none; }
-  .h-leaderboard{ grid-template-columns:1fr; gap:40px; }
 }
 
 @media (max-width:820px){
@@ -1512,7 +1261,6 @@ const pageStyles = `
   .h-section{ padding:72px 0; }
   .h-modes,
   .h-features,
-  .h-testimonials,
   .h-steps{ grid-template-columns:1fr; }
   .h-steps::before{ display:none; }
   .h-footer-grid{ grid-template-columns:1fr 1fr; gap:32px; }
@@ -1532,54 +1280,303 @@ const pageStyles = `
   .h-nav-inner .h-btn{ padding:0 12px; font-size:10.5px; letter-spacing:.1em; }
   .h-ticker-item{ font-size:10px; }
 }
-`;
 
 /* =========================================================
-   STATIC DATA
+   GLOBAL CHAT (floating left-bottom)
    ========================================================= */
+.gc-fab {
+  position:fixed;
+  bottom:24px;
+  left:24px;
+  width:56px;
+  height:56px;
+  border-radius:50%;
+  background:linear-gradient(135deg, #00e5ff, #8b5cf6);
+  border:none;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:24px;
+  color:#050510;
+  box-shadow:
+    0 0 24px rgba(0,229,255,.6),
+    0 0 48px rgba(139,92,246,.35),
+    inset 0 0 10px rgba(255,255,255,.4);
+  z-index:90;
+  transition:transform .2s ease, box-shadow .2s ease;
+}
+
+.gc-fab:hover {
+  transform:translateY(-3px) scale(1.05);
+  box-shadow:
+    0 0 32px rgba(0,229,255,.85),
+    0 0 60px rgba(139,92,246,.5),
+    inset 0 0 12px rgba(255,255,255,.55);
+}
+
+.gc-fab-badge {
+  position:absolute;
+  top:-4px;
+  right:-4px;
+  min-width:20px;
+  height:20px;
+  padding:0 5px;
+  border-radius:10px;
+  background:#ff2d95;
+  color:#fff;
+  font-family:'Chakra Petch', sans-serif;
+  font-size:10px;
+  font-weight:800;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-shadow:0 0 12px rgba(255,45,149,.7);
+}
+
+.gc-panel {
+  position:fixed;
+  bottom:90px;
+  left:24px;
+  width:340px;
+  max-height:480px;
+  background:
+    linear-gradient(180deg, rgba(0,229,255,.08), rgba(139,92,246,.04)),
+    #08081a;
+  border:1px solid rgba(0,229,255,.35);
+  border-radius:10px;
+  box-shadow:
+    0 0 40px rgba(0,229,255,.25),
+    0 0 80px rgba(255,45,149,.1);
+  display:flex;
+  flex-direction:column;
+  z-index:89;
+  overflow:hidden;
+  animation:gc-slide-up .25s ease both;
+}
+
+@keyframes gc-slide-up {
+  from { opacity:0; transform:translateY(20px); }
+  to { opacity:1; transform:translateY(0); }
+}
+
+.gc-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px 16px;
+  border-bottom:1px solid rgba(0,229,255,.2);
+}
+
+.gc-head-left {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.gc-status-dot {
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#b6ff3c;
+  box-shadow:0 0 8px rgba(182,255,60,.8);
+}
+
+.gc-status-dot.offline {
+  background:#7d8ba8;
+  box-shadow:none;
+}
+
+.gc-head span {
+  font-family:'Chakra Petch', sans-serif;
+  font-size:11px;
+  color:#00e5ff;
+  text-transform:uppercase;
+  letter-spacing:0.22em;
+  font-weight:700;
+  text-shadow:0 0 10px rgba(0,229,255,.5);
+}
+
+.gc-close {
+  background:transparent;
+  border:none;
+  color:#7d8ba8;
+  cursor:pointer;
+  font-size:16px;
+  line-height:1;
+}
+
+.gc-close:hover {
+  color:#ff6bb0;
+}
+
+.gc-messages {
+  flex:1;
+  overflow-y:auto;
+  padding:12px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  min-height:180px;
+  max-height:320px;
+}
+
+.gc-messages::-webkit-scrollbar {
+  width:5px;
+}
+
+.gc-messages::-webkit-scrollbar-thumb {
+  background:rgba(0,229,255,.3);
+  border-radius:3px;
+}
+
+.gc-empty {
+  color:#5a6684;
+  font-family:'Chakra Petch', sans-serif;
+  font-size:11px;
+  text-align:center;
+  padding:24px 0;
+  letter-spacing:0.1em;
+  text-transform:uppercase;
+}
+
+.gc-msg {
+  display:flex;
+  gap:8px;
+  align-items:flex-start;
+}
+
+.gc-msg.mine {
+  flex-direction:row-reverse;
+}
+
+.gc-msg-avatar {
+  width:26px;
+  height:26px;
+  border-radius:6px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-family:'Orbitron', sans-serif;
+  font-size:11px;
+  font-weight:800;
+  flex-shrink:0;
+  background:linear-gradient(135deg, #8b5cf6, #ff2d95);
+  color:#fff;
+}
+
+.gc-msg.mine .gc-msg-avatar {
+  background:linear-gradient(135deg, #00e5ff, #a8f8ff);
+  color:#050510;
+}
+
+.gc-msg-body {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  max-width:80%;
+}
+
+.gc-msg.mine .gc-msg-body {
+  align-items:flex-end;
+}
+
+.gc-msg-sender {
+  font-family:'Chakra Petch', sans-serif;
+  font-size:10px;
+  color:#7d8ba8;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+}
+
+.gc-msg-bubble {
+  padding:7px 11px;
+  border-radius:6px;
+  font-size:13px;
+  line-height:1.4;
+  word-wrap:break-word;
+  font-family:'Inter', sans-serif;
+  background:rgba(255,255,255,.08);
+  color:#e8f4ff;
+  border:1px solid rgba(255,255,255,.1);
+}
+
+.gc-msg.mine .gc-msg-bubble {
+  background:linear-gradient(90deg, #00e5ff, #a8f8ff);
+  color:#050510;
+  font-weight:600;
+  border:none;
+}
+
+.gc-input-row {
+  display:flex;
+  gap:6px;
+  padding:10px 12px;
+  border-top:1px solid rgba(0,229,255,.2);
+}
+
+.gc-input {
+  flex:1;
+  padding:8px 12px;
+  background:rgba(0,229,255,.04);
+  border:1px solid rgba(0,229,255,.25);
+  border-radius:4px;
+  color:#fff;
+  font-size:13px;
+  outline:none;
+  font-family:'Inter', sans-serif;
+}
+
+.gc-input:focus {
+  border-color:#00e5ff;
+  box-shadow:0 0 0 2px rgba(0,229,255,.15);
+}
+
+.gc-send {
+  padding:8px 14px;
+  background:linear-gradient(90deg, #00e5ff, #a8f8ff);
+  border:none;
+  border-radius:4px;
+  color:#050510;
+  font-family:'Chakra Petch', sans-serif;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:0.1em;
+  text-transform:uppercase;
+  cursor:pointer;
+}
+
+.gc-send:disabled {
+  opacity:0.4;
+  cursor:not-allowed;
+}
+
+@media (max-width: 560px) {
+  .gc-panel {
+    left:12px;
+    right:12px;
+    width:auto;
+    bottom:84px;
+  }
+  .gc-fab {
+    bottom:18px;
+    left:18px;
+    width:50px;
+    height:50px;
+    font-size:22px;
+  }
+}
+`;
+
 const BACK_ROW = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'];
 
-const TICKER_ITEMS = [
-  { live: true, text: 'LIVE: MagnusJr def. HikaruFan 1-0' },
-  { text: '12,483 games played today' },
-  { text: 'Season 4 starts in 3 days' },
-  { live: true, text: 'LIVE: DingLiren vs NakamuraX' },
-  { text: 'Top rating: 2840' },
-  { text: 'New bot: Berserker 2400' },
-];
-
 const GAME_MODES = [
-  {
-    icon: '⚔',
-    title: 'Local Duel',
-    desc: 'Pass-and-play on one screen. Two players, one board, zero lag. Perfect for settling disputes.',
-    link: '/play',
-    linkText: 'Initialize',
-    badge: null,
-  },
-  {
-    icon: '⬢',
-    title: 'Bot Arena',
-    desc: '32 AI opponents from 100 to 3200 rating. Test your limits against Stockfish-powered engines.',
-    link: '/play',
-    linkText: 'Select Bot',
-    badge: { text: 'Popular', hot: true },
-  },
-  {
-    icon: '◈',
-    title: 'Online PvP',
-    desc: 'Live multiplayer over Socket.IO. Real opponents, real ratings, real consequences.',
-    link: '/online',
-    linkText: 'Match Now',
-    badge: null,
-  },
+  { icon: '⚔', title: 'Local Duel', desc: 'Pass-and-play on one screen. Two players, one board, zero lag. Perfect for settling disputes.', link: '/play', linkText: 'Initialize', badge: null },
+  { icon: '⬢', title: 'Bot Arena', desc: '32 AI opponents from 100 to 3200 rating. Test your limits against Stockfish-powered engines.', link: '/play', linkText: 'Select Bot', badge: { text: 'Popular', hot: true } },
+  { icon: '◈', title: 'Online PvP', desc: 'Live multiplayer over Socket.IO. Real opponents, real ratings, real consequences.', link: '/online', linkText: 'Match Now', badge: null },
 ];
 
-const MARQUEE_ITEMS = [
-  'Interactive Board', '32 AI Bots', 'Online Multiplayer', 'Friends',
-  'Time Controls', 'Game Replay', 'Leaderboard', 'Ratings', 'Board Themes',
-  'Player Profiles', 'Stockfish Engine', 'Live Matchmaking',
-];
+const MARQUEE_ITEMS = ['Interactive Board', '32 AI Bots', 'Online Multiplayer', 'Friends', 'Time Controls', 'Game Replay', 'Leaderboard', 'Ratings', 'Board Themes', 'Player Profiles', 'Stockfish Engine', 'Live Matchmaking'];
 
 const FEATURES = [
   { icon: '♟', title: 'Interactive Board', desc: 'Click or drag pieces, see legal move hints, captures, and check highlights in real time.' },
@@ -1593,62 +1590,20 @@ const FEATURES = [
   { icon: '◉', title: 'Player Profiles', desc: 'Your stats, history, and rating live in one profile you can update anytime.' },
 ];
 
-const LEADERBOARD = [
-  { rank: 1, name: 'MagnusJr', flag: '🇳🇴', rating: 2840, trend: 'up', delta: '+18' },
-  { rank: 2, name: 'HikaruFan', flag: '🇺🇸', rating: 2795, trend: 'up', delta: '+9' },
-  { rank: 3, name: 'DingLiren', flag: '🇨🇳', rating: 2780, trend: 'down', delta: '-4' },
-  { rank: 4, name: 'NakamuraX', flag: '🇺🇸', rating: 2762, trend: 'up', delta: '+12' },
-  { rank: 5, name: 'AnishG', flag: '🇮🇳', rating: 2748, trend: 'down', delta: '-2' },
-];
-
 const STEPS = [
   { n: '01', title: 'Register', desc: 'Create a free account. No card, no commitment, no nonsense. Stats saved from move one.' },
   { n: '02', title: 'Select Opponent', desc: 'Choose your mode: friend, bot, or online. Set your time control and enter the arena.' },
   { n: '03', title: 'Dominate', desc: 'Play, replay, review. Climb the leaderboard, sharpen your game, return stronger.' },
 ];
 
-const TESTIMONIALS = [
-  { text: 'The bot ladder is unreal. I went from 800 to 1400 in a month without paying a cent.', name: 'Sarah K.', meta: 'Rating 1420' },
-  { text: 'Clean interface, smooth online games, and my replays are always saved. Exactly what I wanted.', name: 'Devon R.', meta: 'Rating 1780' },
-  { text: 'I play with my brother every night. Pass-and-play on one screen is perfect.', name: 'Ali M.', meta: 'Casual player' },
-];
-
-const FOOTER_COLUMNS = [
-  {
-    title: 'Play',
-    links: [
-      { to: '/play', label: 'Local Duel' },
-      { to: '/play', label: 'Bot Arena' },
-      { to: '/online', label: 'Online PvP' },
-      { to: '/leaderboard', label: 'Leaderboard' },
-    ],
-  },
-  {
-    title: 'System',
-    links: [
-      { to: '/friends', label: 'Friends' },
-      { to: '/profile', label: 'Profile' },
-      { to: '/leaderboard', label: 'Rankings' },
-      { to: '/register', label: 'Register' },
-    ],
-  },
-  {
-    title: 'Info',
-    links: [
-      { to: '/', label: 'Home' },
-      { to: '/login', label: 'Sign In' },
-      { to: '/', label: 'Privacy' },
-      { to: '/', label: 'Terms' },
-    ],
-  },
-];
-
-/* =========================================================
-   HOME
-   ========================================================= */
 const Home = ({ currentUser }) => {
   const [onlineCount, setOnlineCount] = useState(1);
   const [totalUsers, setTotalUsers] = useState(0);
+
+  // ✅ Global Chat
+  const globalChat = useGlobalChat({ user: currentUser });
+  const [globalChatInput, setGlobalChatInput] = useState('');
+  const globalChatEndRef = useRef(null);
 
   useEffect(() => {
     const socket = getSocket();
@@ -1663,60 +1618,48 @@ const Home = ({ currentUser }) => {
       .catch(() => setTotalUsers(0));
   }, []);
 
-  // Build board
+  useEffect(() => {
+    if (globalChat.isOpen && globalChatEndRef.current) {
+      globalChatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [globalChat.messages, globalChat.isOpen]);
+
+  const handleSendGlobalChat = () => {
+    if (!globalChatInput.trim()) return;
+    globalChat.sendMessage(globalChatInput);
+    setGlobalChatInput('');
+  };
+
+  const handleGlobalChatKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendGlobalChat();
+    }
+  };
+
   const boardSquares = [];
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const isLight = (row + col) % 2 === 0;
       let piece = null;
-
       if (row === 0) piece = { color: 'black', type: BACK_ROW[col] };
       else if (row === 1) piece = { color: 'black', type: 'pawn' };
       else if (row === 6) piece = { color: 'white', type: 'pawn' };
       else if (row === 7) piece = { color: 'white', type: BACK_ROW[col] };
-
-      const isAnimatedKnight =
-        (row === 0 && col === 1) || (row === 7 && col === 6);
-
+      const isAnimatedKnight = (row === 0 && col === 1) || (row === 7 && col === 6);
       boardSquares.push(
-        <div
-          key={`${row}-${col}`}
-          className={`sq ${isLight ? 'lt' : 'dk'} ${isAnimatedKnight ? 'animate-knight' : ''}`}
-        >
-          {piece && (
-            <img
-              src={`/images/pieces/${piece.color}-${piece.type}.png`}
-              alt={`${piece.color} ${piece.type}`}
-            />
-          )}
+        <div key={`${row}-${col}`} className={`sq ${isLight ? 'lt' : 'dk'} ${isAnimatedKnight ? 'animate-knight' : ''}`}>
+          {piece && <img src={`/images/pieces/${piece.color}-${piece.type}.png`} alt={`${piece.color} ${piece.type}`} />}
         </div>
       );
     }
   }
-
-  const initials = currentUser?.username?.[0]?.toUpperCase() || 'U';
-  const tickerContent = [...TICKER_ITEMS, ...TICKER_ITEMS];
 
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
 
       <div className="h-page">
-        {/* ================= TICKER ================= */}
-        {/* <div className="h-ticker">
-          <div className="h-ticker-track">
-            {tickerContent.map((item, i) => (
-              <span key={i} className="h-ticker-item">
-                {item.live && <span className="live">Live</span>}
-                <span>{item.text}</span>
-              </span>
-            ))}
-          </div>
-        </div> */}
-
-     
-
-        {/* ================= HERO ================= */}
         <section className="h-hero">
           <div className="h-wrap h-hero-grid">
             <div className="h-hero-copy">
@@ -1739,8 +1682,7 @@ const Home = ({ currentUser }) => {
               </h1>
 
               <p className="h-sub">
-                Fast online matches. 32 Stockfish-powered bots. Local duels. Friends, replays,
-                ratings, profiles — a full chess combat system built for players who take the game seriously.
+                Fast online matches. 32 Stockfish-powered bots. Local duels. Friends, replays, ratings, profiles — a full chess combat system built for players who take the game seriously.
               </p>
 
               <div className="h-hero-btns">
@@ -1766,22 +1708,14 @@ const Home = ({ currentUser }) => {
                   <span className="h-board-tag">// Starting Position</span>
                   <h3 className="h-board-title">System Ready</h3>
                 </div>
-                <div className="h-board-live">
-                  <span className="dot" /> Engine Idle
-                </div>
+                <div className="h-board-live"><span className="dot" /> Engine Idle</div>
               </div>
 
               <div className="h-board-outer">
-                <div className="h-ranks">
-                  <span>8</span><span>7</span><span>6</span><span>5</span>
-                  <span>4</span><span>3</span><span>2</span><span>1</span>
-                </div>
+                <div className="h-ranks"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
                 <div className="h-board-8">{boardSquares}</div>
                 <div />
-                <div className="h-files">
-                  <span>a</span><span>b</span><span>c</span><span>d</span>
-                  <span>e</span><span>f</span><span>g</span><span>h</span>
-                </div>
+                <div className="h-files"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
               </div>
 
               <div className="h-board-bottom">
@@ -1793,32 +1727,18 @@ const Home = ({ currentUser }) => {
           </div>
         </section>
 
-        {/* ================= GAME MODES ================= */}
         <section className="h-section">
           <div className="h-wrap">
             <div className="h-section-head">
-              <div className="h-section-label">
-                <span className="num">01</span>
-                <span>Select Mode</span>
-              </div>
-              <h2 className="h-h2">
-                Choose your <span className="accent">battlefield</span>
-              </h2>
-              <p className="h-p">
-                Three ways to fight. Pick your opponent, set the stakes, and enter the board.
-              </p>
+              <div className="h-section-label"><span className="num">01</span><span>Select Mode</span></div>
+              <h2 className="h-h2">Choose your <span className="accent">battlefield</span></h2>
+              <p className="h-p">Three ways to fight. Pick your opponent, set the stakes, and enter the board.</p>
             </div>
-
             <div className="h-modes">
               {GAME_MODES.map((m) => (
                 <Link to={m.link} key={m.title} className="h-mode">
-                  <span className="h-mode-corner tl" />
-                  <span className="h-mode-corner br" />
-                  {m.badge && (
-                    <span className={`h-mode-badge ${m.badge.hot ? 'hot' : ''}`}>
-                      {m.badge.text}
-                    </span>
-                  )}
+                  <span className="h-mode-corner tl" /><span className="h-mode-corner br" />
+                  {m.badge && <span className={`h-mode-badge ${m.badge.hot ? 'hot' : ''}`}>{m.badge.text}</span>}
                   <div className="h-mode-icon">{m.icon}</div>
                   <h3 className="h-h3">{m.title}</h3>
                   <p>{m.desc}</p>
@@ -1829,33 +1749,20 @@ const Home = ({ currentUser }) => {
           </div>
         </section>
 
-        {/* ================= FEATURES ================= */}
         <section className="h-section" style={{ paddingTop: 0 }}>
           <div className="h-wrap">
-            {/* Marquee */}
             <div className="h-marquee">
               <div className="h-marquee-track">
                 {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, i) => (
-                  <span key={i}>
-                    <span className="star">◆</span> {item}
-                  </span>
+                  <span key={i}><span className="star">◆</span> {item}</span>
                 ))}
               </div>
             </div>
-
             <div className="h-section-head">
-              <div className="h-section-label">
-                <span className="num">02</span>
-                <span>System Modules</span>
-              </div>
-              <h2 className="h-h2">
-                Everything <span className="accent">included</span>
-              </h2>
-              <p className="h-p">
-                All the core components a serious chess platform needs — from legal move validation to full match replays.
-              </p>
+              <div className="h-section-label"><span className="num">02</span><span>System Modules</span></div>
+              <h2 className="h-h2">Everything <span className="accent">included</span></h2>
+              <p className="h-p">All the core components a serious chess platform needs — from legal move validation to full match replays.</p>
             </div>
-
             <div className="h-features">
               {FEATURES.map((f) => (
                 <div key={f.title} className="h-feature">
@@ -1868,64 +1775,12 @@ const Home = ({ currentUser }) => {
           </div>
         </section>
 
-        {/* ================= LEADERBOARD ================= */}
-        {/* <section className="h-section">
-          <div className="h-wrap h-leaderboard">
-            <div>
-              <div className="h-section-label">
-                <span className="num">03</span>
-                <span>Rankings</span>
-              </div>
-              <h2 className="h-h2">
-                Climb the <span className="accent">ladder</span>
-              </h2>
-              <p className="h-p">
-                Every win, loss, and draw updates your Elo-style rating in real time. Track your progress against the best players on the platform — and see exactly where you stand.
-              </p>
-              <div className="h-hero-btns" style={{ marginTop: 30 }}>
-                <Link to="/leaderboard" className="h-btn h-btn-cyber h-corners">View Rankings</Link>
-                <Link to="/register" className="h-btn h-btn-outline h-corners">Start Ranked →</Link>
-              </div>
-            </div>
-
-            <div className="h-lb-list">
-              <div className="h-lb-head">
-                <span>Rank</span>
-                <span>Player</span>
-                <span>Rating</span>
-                <span>Δ</span>
-              </div>
-              {LEADERBOARD.map((p) => (
-                <div key={p.rank} className="h-lb-row">
-                  <span className="h-lb-rank">#{p.rank}</span>
-                  <div className="h-lb-player">
-                    <div className="h-lb-avatar">{p.name[0]}</div>
-                    <div>
-                      <div className="h-lb-name">{p.name}</div>
-                      <div className="h-lb-flag">{p.flag} GRANDMASTER</div>
-                    </div>
-                  </div>
-                  <span className="h-lb-rating">{p.rating}</span>
-                  <span className={`h-lb-trend ${p.trend}`}>{p.delta}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section> */}
-
-        {/* ================= HOW IT WORKS ================= */}
         <section className="h-section h-how">
           <div className="h-wrap">
             <div className="h-section-head center">
-              <div className="h-section-label" style={{ justifyContent: 'center' }}>
-                <span className="num">03</span>
-                <span>Protocol</span>
-              </div>
-              <h2 className="h-h2">
-                Three steps to <span className="accent">combat</span>
-              </h2>
+              <div className="h-section-label" style={{ justifyContent: 'center' }}><span className="num">03</span><span>Protocol</span></div>
+              <h2 className="h-h2">Three steps to <span className="accent">combat</span></h2>
             </div>
-
             <div className="h-steps">
               {STEPS.map((s) => (
                 <div key={s.n} className="h-step">
@@ -1938,40 +1793,89 @@ const Home = ({ currentUser }) => {
           </div>
         </section>
 
-       
-
-        {/* ================= CTA ================= */}
         <section className="h-cta-section">
           <div className="h-wrap">
             <div className="h-cta">
               <div className="h-cta-inner">
-                <span className="h-eyebrow" style={{ display: 'flex', justifyContent: 'center' }}>
-                  Checkmate Awaits
-                </span>
+                <span className="h-eyebrow" style={{ display: 'flex', justifyContent: 'center' }}>Checkmate Awaits</span>
                 <h2 className="h-h2" style={{ fontSize: 'clamp(2rem, 4.5vw, 3.2rem)' }}>
-                  Your next move<br />
-                  <span className="accent">starts here.</span>
+                  Your next move<br /><span className="accent">starts here.</span>
                 </h2>
-                <p className="h-p" style={{ margin: '20px auto 0' }}>
-                  Join ChessTrion — play, learn, and challenge yourself every day. Free forever.
-                </p>
+                <p className="h-p" style={{ margin: '20px auto 0' }}>Join ChessTrion — play, learn, and challenge yourself every day. Free forever.</p>
                 <div className="h-cta-btns">
-                  <Link
-                    to={currentUser ? '/play' : '/register'}
-                    className="h-btn h-btn-cyber h-btn-pulse h-corners"
-                  >
-                    ▶ {currentUser ? 'Play Now' : 'Get Started Free'}
-                  </Link>
-                  <Link to="/leaderboard" className="h-btn h-btn-outline h-corners">
-                    View Rankings →
-                  </Link>
+                  <Link to={currentUser ? '/play' : '/register'} className="h-btn h-btn-cyber h-btn-pulse h-corners">▶ {currentUser ? 'Play Now' : 'Get Started Free'}</Link>
+                  <Link to="/leaderboard" className="h-btn h-btn-outline h-corners">View Rankings →</Link>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-     
+        {/* ✅ GLOBAL CHAT — Floating Icon + Panel */}
+        {globalChat.isOpen && (
+          <div className="gc-panel">
+            <div className="gc-head">
+              <div className="gc-head-left">
+                <span className={`gc-status-dot ${globalChat.connected ? '' : 'offline'}`} />
+                <span>Global Chat</span>
+              </div>
+              <button className="gc-close" onClick={globalChat.closeChat}>✕</button>
+            </div>
+
+            <div className="gc-messages">
+              {globalChat.messages.length === 0 ? (
+                <div className="gc-empty">No messages yet — say hi! 👋</div>
+              ) : (
+                globalChat.messages.map((msg) => {
+                  const isMine = msg.sender === currentUser?.username;
+                  return (
+                    <div key={msg.id} className={`gc-msg ${isMine ? 'mine' : ''}`}>
+                      <div className="gc-msg-avatar">{msg.avatar || '?'}</div>
+                      <div className="gc-msg-body">
+                        <span className="gc-msg-sender">{isMine ? 'You' : msg.sender}</span>
+                        <div className="gc-msg-bubble">{msg.message}</div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={globalChatEndRef} />
+            </div>
+
+            <div className="gc-input-row">
+              <input
+                type="text"
+                className="gc-input"
+                placeholder={currentUser ? "Type a message..." : "Login to chat"}
+                value={globalChatInput}
+                onChange={(e) => setGlobalChatInput(e.target.value)}
+                onKeyDown={handleGlobalChatKeyDown}
+                maxLength={300}
+                disabled={!currentUser}
+              />
+              <button
+                className="gc-send"
+                onClick={handleSendGlobalChat}
+                disabled={!globalChatInput.trim() || !currentUser}
+              >
+                Send
+              </button>
+            </div>
+          </div>
+        )}
+
+        <button
+          className="gc-fab"
+          onClick={globalChat.toggleChat}
+          title="Global Chat"
+        >
+          💬
+          {globalChat.unreadCount > 0 && !globalChat.isOpen && (
+            <span className="gc-fab-badge">
+              {globalChat.unreadCount > 99 ? '99+' : globalChat.unreadCount}
+            </span>
+          )}
+        </button>
       </div>
     </>
   );
