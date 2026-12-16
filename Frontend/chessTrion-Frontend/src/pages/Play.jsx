@@ -11,8 +11,13 @@ const CUSTOM_SCREENS = ['custom-action', 'custom-time', 'custom-join', 'custom-w
 const Play = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const preferenceKey = (name) => `chesstrion:${user?.id || user?._id || 'guest'}:${name}`;
   const savedRef = useRef({ white: '', black: '', color: 'w', mode: 'rapid', minutes: 10, increment: 0 });
+  const savedSoundPreference = localStorage.getItem(preferenceKey('moveSoundsEnabled'));
   const chess = useChessGame({
+    moveSoundsEnabled: savedSoundPreference === null
+      ? user?.moveSoundsEnabled !== false
+      : savedSoundPreference === 'true',
     onGameOver: async ({ winner, history: moveHistory }) => {
       if (!moveHistory.length) return;
       try {
@@ -1850,7 +1855,8 @@ const Play = () => {
                       premoves={chess.premoves}
                       displayBoard={chess.displayBoard}
                       checkedSquare={null}
-                      theme={user?.boardTheme || 'classic'}
+                      theme={localStorage.getItem(preferenceKey('boardTheme')) || user?.boardTheme || 'classic'}
+                      pieceTheme={localStorage.getItem(preferenceKey('pieceStyle')) || user?.pieceStyle || 'classic'}
                       disabled={!chess.gameStarted || chess.gameOver || chess.isReviewing}
                       onSquareClick={chess.handleSquareClick}
                       onDragStart={chess.handleDragStart}

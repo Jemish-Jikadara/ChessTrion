@@ -1,6 +1,38 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chess } from '../lib/chessjs';
 
+let moveAudioContext;
+
+export function playChessMoveSound(move, enabled) {
+  if (!enabled || typeof window === 'undefined') return;
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+
+  try {
+    moveAudioContext = moveAudioContext || new AudioContext();
+    if (moveAudioContext.state === 'suspended') {
+      moveAudioContext.resume().catch((error) => console.debug('Move sound is unavailable:', error));
+    }
+
+    const isCheck = /[+#]$/.test(move.san || '');
+    const isCapture = Boolean(move.captured);
+    const oscillator = moveAudioContext.createOscillator();
+    const volume = moveAudioContext.createGain();
+    oscillator.type = isCheck ? 'sine' : 'triangle';
+    oscillator.frequency.value = isCheck ? 760 : isCapture ? 250 : 440;
+    volume.gain.setValueAtTime(0.0001, moveAudioContext.currentTime);
+    volume.gain.exponentialRampToValueAtTime(0.08, moveAudioContext.currentTime + 0.01);
+    volume.gain.exponentialRampToValueAtTime(0.0001, moveAudioContext.currentTime + (isCheck ? 0.22 : 0.12));
+    oscillator.connect(volume);
+    volume.connect(moveAudioContext.destination);
+    oscillator.start();
+    oscillator.stop(moveAudioContext.currentTime + (isCheck ? 0.23 : 0.13));
+  } catch (error) {
+    console.error('Unable to play move sound:', error);
+  }
+}
+
+// Same 32-bot roster the EJS bot.js generated (rating 100 -> 3200)
 export function buildBots() {
   return Array.from({ length: 32 }, (_, i) => {
     const rating = Math.round(100 + (i * (3200 - 100)) / 31);
@@ -52,7 +84,11 @@ function buildVirtualFen(baseFen, premoves, playerColor) {
   }
 }
 
-export default function useChessGame({ onGameOver, multiplePremove = true } = {}) {
+/**
+ * Local game engine hook — ports public/js/board.js + public/js/bot.js.
+ * Drives a single local Chess() instance for pass-and-play and bot games.
+ */
+export default function useChessGame({ onGameOver, moveSoundsEnabled = true, multiplePremove = true } = {}) {
   const gameRef = useRef(new Chess());
   const [fen, setFen] = useState(gameRef.current.fen());
   const [selectedSquare, setSelectedSquare] = useState(null);
@@ -141,6 +177,7 @@ export default function useChessGame({ onGameOver, multiplePremove = true } = {}
   const afterSuccessfulMoveRef = useRef(() => {});
 
   const afterSuccessfulMove = useCallback((move) => {
+    playChessMoveSound(move, moveSoundsEnabled);
     setLastMove({ from: move.from, to: move.to });
     if (incrementRef.current > 0) {
       if (move.color === 'w') setWhiteTime((t) => t + incrementRef.current);
@@ -168,7 +205,7 @@ export default function useChessGame({ onGameOver, multiplePremove = true } = {}
     });
     checkGameOver();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshBoardState, checkGameOver]);
+  }, [refreshBoardState, checkGameOver, moveSoundsEnabled]);
 
   useEffect(() => { afterSuccessfulMoveRef.current = afterSuccessfulMove; }, [afterSuccessfulMove]);
 

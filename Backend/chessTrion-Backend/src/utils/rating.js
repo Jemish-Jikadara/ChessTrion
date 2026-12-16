@@ -127,6 +127,11 @@ if (!blackRating[`${mode}History`]) blackRating[`${mode}History`] = [];
 
 whiteRating[`${mode}History`].push(whiteRating[ratingField]);
 blackRating[`${mode}History`].push(blackRating[ratingField]);
+const historyDate = new Date();
+if (!whiteRating[`${mode}HistoryDates`]) whiteRating[`${mode}HistoryDates`] = [];
+if (!blackRating[`${mode}HistoryDates`]) blackRating[`${mode}HistoryDates`] = [];
+whiteRating[`${mode}HistoryDates`].push(historyDate);
+blackRating[`${mode}HistoryDates`].push(historyDate);
 await whiteRating.save();
 await blackRating.save();
 

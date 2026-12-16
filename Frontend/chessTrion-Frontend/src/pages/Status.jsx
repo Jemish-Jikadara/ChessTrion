@@ -7,18 +7,23 @@ const Status = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [mode, setMode] = useState('rapid');
+  const [period, setPeriod] = useState('all');
 
   const canvasRef = useRef(null);
   const chartRef = useRef(null);
 
   useEffect(() => {
     let mounted = true;
-    api.get('/profile/status')
-      .then((res) => mounted && setStats(res.data))
+    api.get('/profile/status', { params: { period } })
+      .then((res) => {
+        if (!mounted) return;
+        setStats(res.data);
+        setError('');
+      })
       .catch(() => mounted && setError('Could not load your stats.'))
       .finally(() => mounted && setLoading(false));
     return () => { mounted = false; };
-  }, []);
+  }, [period]);
 
   // Build the chart once stats are in, then update it whenever the mode changes.
   useEffect(() => {
@@ -79,14 +84,14 @@ const Status = () => {
     }
 
     let history = stats[`${mode}History`];
-    if (!history || history.length === 0) history = [1200];
+    if (!history) history = [];
 
     const chart = chartRef.current;
     chart.data.labels = history.map((_, i) => `G${i + 1}`);
     chart.data.datasets[0].data = history;
     chart.data.datasets[0].label = `${mode.toUpperCase()} Rating`;
-    const min = Math.min(...history);
-    const max = Math.max(...history);
+    const min = history.length ? Math.min(...history) : 0;
+    const max = history.length ? Math.max(...history) : 2400;
     chart.options.scales.y.min = Math.max(0, min - 10);
     chart.options.scales.y.max = max + 10;
     chart.update();
@@ -157,6 +162,13 @@ const Status = () => {
     bullet: { rating: stats.bulletRating, peak: stats.bulletPeak, games: stats.bulletGames, wins: stats.bulletWins, losses: stats.bulletLosses, draws: stats.bulletDraws, win: `${stats.bulletWinRate}%` },
   };
   const current = data[mode];
+  const periods = [
+    { id: '7d', label: '7 Days' },
+    { id: '30d', label: '30 Days' },
+    { id: '90d', label: '90 Days' },
+    { id: '1y', label: '1 Year' },
+    { id: 'all', label: 'All Time' },
+  ];
 
   return (
     <>
@@ -309,6 +321,28 @@ const Status = () => {
           color:var(--h-cyan);
           background:rgba(0,229,255,.1);
           text-shadow:0 0 10px rgba(0,229,255,.6);
+        }
+
+        .period-filter {
+          display:flex;
+          align-items:center;
+          justify-content:flex-end;
+          gap:12px;
+          margin:0 0 18px;
+        }
+
+        .period-filter-label {
+          color:var(--h-muted);
+          font-family:var(--h-font-tech);
+          font-size:11px;
+          font-weight:700;
+          letter-spacing:.12em;
+          text-transform:uppercase;
+        }
+
+        .period-tabs .mode-btn {
+          padding:9px 14px;
+          letter-spacing:.08em;
         }
 
         /* =========================================================
@@ -466,6 +500,8 @@ const Status = () => {
           .status-header { flex-direction:column; align-items:flex-start; }
           .mode-tabs { width:100%; }
           .mode-btn { flex:1; text-align:center; padding:10px 0; font-size:11px; }
+          .period-filter { flex-direction:column; align-items:flex-start; }
+          .period-tabs { flex-wrap:wrap; }
           .stats-grid { grid-template-columns:repeat(2, 1fr); }
           .graph-box canvas { height:260px !important; }
           .graph-box { min-height:400px; padding:18px; }
@@ -485,6 +521,22 @@ const Status = () => {
               <button type="button" className={`mode-btn ${mode === 'rapid' ? 'active' : ''}`} onClick={() => setMode('rapid')}>Rapid</button>
               <button type="button" className={`mode-btn ${mode === 'blitz' ? 'active' : ''}`} onClick={() => setMode('blitz')}>Blitz</button>
               <button type="button" className={`mode-btn ${mode === 'bullet' ? 'active' : ''}`} onClick={() => setMode('bullet')}>Bullet</button>
+            </div>
+          </div>
+          <div className="period-filter">
+            <span className="period-filter-label">Game results</span>
+            <div className="mode-tabs period-tabs" role="group" aria-label="Filter stats by date">
+              {periods.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={`mode-btn ${period === option.id ? 'active' : ''}`}
+                  aria-pressed={period === option.id}
+                  onClick={() => setPeriod(option.id)}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
           </div>
 

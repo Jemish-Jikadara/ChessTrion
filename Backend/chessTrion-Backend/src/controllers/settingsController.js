@@ -17,7 +17,11 @@ async function showSettings(req, res) {
 async function updateTheme(req, res) {
   try {
     const { boardTheme } = req.body;
-    const allowed = ["classic", "midnight", "forest", "ocean", "ruby", "walnut"];
+    const allowed = [
+      "classic", "midnight", "forest", "ocean", "ruby", "walnut",
+      "lavender", "coral", "slate", "mint", "sunset", "sand",
+      "cyberpunk", "ice", "grape", "rose"
+    ];
 
     if (!allowed.includes(boardTheme)) {
       return res.status(400).json({ success: false, message: "Invalid theme." });
@@ -38,21 +42,67 @@ async function updateTheme(req, res) {
 // ── MULTIPLE PREMOVE TOGGLE ───────────────────────
 async function updateMultiplePremove(req, res) {
   try {
-    const { multiplePremove } = req.body;
+    if (!req.session?.user?.id) {
+      return res.status(401).json({ success: false, message: "Please login first." });
+    }
 
+    const { multiplePremove } = req.body;
     if (typeof multiplePremove !== "boolean") {
       return res.status(400).json({ success: false, message: "Invalid value." });
     }
 
     await User.findByIdAndUpdate(req.session.user.id, { multiplePremove });
-    req.session.user.multiplePremove = multiplePremove;
+    if (req.session.user) {
+      req.session.user.multiplePremove = multiplePremove;
+    }
 
     req.session.save((err) => {
       if (err) console.error("Session save error (premove):", err);
       res.json({ success: true, multiplePremove });
     });
   } catch (error) {
+    console.error("Update multiple premove error:", error);
     res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+async function updatePreferences(req, res) {
+  try {
+    const allowedPieceStyles = [
+      "classic", "neon", "gold", "ice", "ruby", "emerald",
+      "sapphire", "violet", "copper", "monochrome", "arcade",
+      "cathedral", "clover", "falcon", "metro", "onyx",
+      "pearl", "prism", "regent", "scroll", "gothic", "imperial",
+      "loop", "mecha", "mochi", "opal", "pharaoh", "shogun", "spire",
+      "backend"
+    ];
+    const updates = {};
+    const { pieceStyle, moveSoundsEnabled } = req.body;
+
+    if (pieceStyle !== undefined) {
+      if (!allowedPieceStyles.includes(pieceStyle)) {
+        return res.status(400).json({ success: false, message: "Invalid piece style." });
+      }
+      updates.pieceStyle = pieceStyle;
+    }
+
+    if (moveSoundsEnabled !== undefined) {
+      if (typeof moveSoundsEnabled !== "boolean") {
+        return res.status(400).json({ success: false, message: "Sound preference must be a boolean." });
+      }
+      updates.moveSoundsEnabled = moveSoundsEnabled;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ success: false, message: "No preferences provided." });
+    }
+
+    await User.findByIdAndUpdate(req.session.user.id, { $set: updates });
+    Object.assign(req.session.user, updates);
+    res.json({ success: true, ...updates });
+  } catch (error) {
+    console.error("Update preferences error:", error);
+    res.status(500).json({ success: false, message: "Could not save your preferences." });
   }
 }
 
@@ -97,9 +147,4 @@ async function deleteAccount(req, res) {
   }
 }
 
-module.exports = {
-  showSettings,
-  updateTheme,
-  updateMultiplePremove,
-  deleteAccount
-};
+module.exports = { showSettings, updateTheme, updatePreferences,updateMultiplePremove, deleteAccount };
