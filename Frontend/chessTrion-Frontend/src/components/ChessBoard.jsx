@@ -1,16 +1,10 @@
 import { useMemo } from "react";
 
-const PIECE_IMAGES = {
-  classic: {}, gothic: {}, imperial: {}, loop: {}, mecha: {},
-  mochi: {}, opal: {}, pharaoh: {}, shogun: {}, spire: {}, backend: {},
-};
-
-const PIECE_SET_IDS = Object.keys(PIECE_IMAGES);
-const PIECE_SET_FILES = import.meta.glob('../../../../Final_Pieces/*/*.png', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-});
+const PIECE_SET_IDS = [
+  'classic', 'gothic', 'imperial', 'loop', 'mecha',
+  'mochi', 'opal', 'pharaoh', 'shogun', 'spire', 'backend',
+];
+const PIECE_IMAGES = { backend: {} };
 const BACKEND_PIECE_FILES = import.meta.glob(
   '../../../../Backend/chessTrion-Backend/public/images/pieces/*.png',
   { eager: true, query: '?url', import: 'default' }
@@ -18,15 +12,6 @@ const BACKEND_PIECE_FILES = import.meta.glob(
 const BACKEND_PIECE_TYPES = {
   bishop: 'B', king: 'K', knight: 'N', pawn: 'P', queen: 'Q', rook: 'R',
 };
-
-Object.entries(PIECE_SET_FILES).forEach(([path, imageUrl]) => {
-  const match = path.match(/Final_Pieces\/([^/]+)\/([bw][KQRBNP])\.png$/);
-  if (!match) return;
-
-  const [, setName, pieceCode] = match;
-  const pieceSet = PIECE_IMAGES[setName.toLowerCase()];
-  if (pieceSet) pieceSet[pieceCode] = imageUrl;
-});
 
 Object.entries(BACKEND_PIECE_FILES).forEach(([path, imageUrl]) => {
   const match = path.match(/pieces\/(black|white)-(bishop|king|knight|pawn|queen|rook)\.png$/);
@@ -36,18 +21,19 @@ Object.entries(BACKEND_PIECE_FILES).forEach(([path, imageUrl]) => {
   PIECE_IMAGES.backend[`${color === 'white' ? 'w' : 'b'}${BACKEND_PIECE_TYPES[type]}`] = imageUrl;
 });
 
-PIECE_SET_IDS.forEach((setId) => {
-  if (Object.keys(PIECE_IMAGES[setId]).length !== 12) {
-    throw new Error(`Piece set "${setId}" must contain all 12 piece images.`);
-  }
-});
-
 function normalizePieceStyle(pieceTheme) {
   return PIECE_SET_IDS.includes(pieceTheme) ? pieceTheme : 'classic';
 }
 
 function getPieceImageUrl(pieceTheme, pieceCode) {
-  return PIECE_IMAGES[normalizePieceStyle(pieceTheme)][pieceCode];
+  const setId = normalizePieceStyle(pieceTheme);
+  if (setId === 'backend') return PIECE_IMAGES.backend[pieceCode];
+
+  const hasGothicPiece = ['wN', 'wP', 'wQ', 'wR'].includes(pieceCode);
+  const setName = setId === 'gothic' && !hasGothicPiece
+    ? 'Classic'
+    : `${setId[0].toUpperCase()}${setId.slice(1)}`;
+  return `/Final_Pieces/${setName}/${pieceCode}.png`;
 }
 
 export function PieceSetPreview({ pieceTheme }) {
