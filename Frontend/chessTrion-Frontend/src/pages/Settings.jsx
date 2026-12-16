@@ -128,7 +128,7 @@ const Settings = () => {
   const handleTogglePremove = async () => {
     if (savingPremove) return;
     const newValue = !multiplePremove;
-    setMultiplePremove(newValue); // optimistic update
+    setMultiplePremove(newValue);
     setSavingPremove(true);
     try {
       const res = await api.post('/api/settings/multiple-premove', {
@@ -139,10 +139,10 @@ const Settings = () => {
         setTimeout(() => setShowPremoveSaved(false), 2000);
         await checkAuth();
       } else {
-        setMultiplePremove(!newValue); // revert
+        setMultiplePremove(!newValue);
       }
     } catch (err) {
-      setMultiplePremove(!newValue); // revert
+      setMultiplePremove(!newValue);
       console.error('Premove setting save failed:', err);
     } finally {
       setSavingPremove(false);
@@ -236,7 +236,6 @@ const Settings = () => {
 
         .settings-wrap > *{ position:relative; z-index:1; }
 
-        /* BANNER */
         .settings-banner {
           position:relative;
           padding:44px 24px 0;
@@ -327,7 +326,6 @@ const Settings = () => {
           text-shadow:0 0 10px rgba(0,229,255,0.6);
         }
 
-        /* BODY GRID */
         .settings-body {
           max-width:1100px;
           margin:0 auto;
@@ -341,7 +339,6 @@ const Settings = () => {
           .settings-body { grid-template-columns:1fr; }
         }
 
-        /* SIDEBAR */
         .sidebar {
           display:flex;
           flex-direction:column;
@@ -426,7 +423,6 @@ const Settings = () => {
           border:1px solid rgba(255,45,149,0.35);
         }
 
-        /* CONTENT PANEL */
         .content-panel {
           position:relative;
           background:
@@ -467,7 +463,6 @@ const Settings = () => {
           line-height:1.6;
         }
 
-        /* THEME GRID */
         .theme-grid {
           display:grid;
           grid-template-columns:repeat(auto-fill, minmax(180px,1fr));
@@ -636,7 +631,6 @@ const Settings = () => {
           text-shadow:0 0 12px rgba(182,255,60,.6);
         }
 
-        /* COMING SOON */
         .coming-soon-box {
           display:flex;
           flex-direction:column;
@@ -674,7 +668,6 @@ const Settings = () => {
           letter-spacing:0.06em;
         }
 
-        /* ── IN-GAME TOGGLES ── */
         .toggle-row {
           display:flex;
           align-items:center;
@@ -767,7 +760,6 @@ const Settings = () => {
           cursor:not-allowed;
         }
 
-        /* ACCOUNT ACTIONS */
         .account-actions {
           display:flex;
           flex-direction:column;
@@ -833,7 +825,6 @@ const Settings = () => {
             0 0 20px rgba(255,45,149,.4);
         }
 
-        /* MODAL */
         .modal-overlay {
           position:fixed;
           inset:0;
@@ -988,7 +979,6 @@ const Settings = () => {
           margin:-8px 0 16px;
         }
 
-        /* RESPONSIVE */
         @media (max-width:900px) {
           .sidebar {
             flex-direction:row;
@@ -1045,7 +1035,6 @@ const Settings = () => {
 
         <main>
           <div className="settings-body">
-            {/* LEFT SIDEBAR */}
             <div className="sidebar">
               {SIDEBAR_ITEMS.map((item) => (
                 <button
@@ -1064,7 +1053,6 @@ const Settings = () => {
               ))}
             </div>
 
-            {/* RIGHT CONTENT */}
             <div className="content-panel">
               {activeSection === 'theme' && (
                 <div className="content-section active">
@@ -1096,6 +1084,34 @@ const Settings = () => {
                   </div>
                   {showSaved && <div id="saveStatus">✓ Theme saved!</div>}
                   {saveError && <p className="settings-save-error" role="alert">{saveError}</p>}
+                </div>
+              )}
+
+              {activeSection === 'ingame' && (
+                <div className="content-section active">
+                  <div className="section-header">
+                    <h2>In-Game</h2>
+                    <p>Gameplay preferences for live online games. Your choices are saved to your account.</p>
+                  </div>
+
+                  <div className="toggle-row">
+                    <div className="toggle-info">
+                      <h3>Multiple Premove</h3>
+                      <p>
+                        Allow queueing multiple premoves during your opponent's turn in live online games.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={`toggle-switch ${multiplePremove ? 'on' : ''}`}
+                      onClick={handleTogglePremove}
+                      disabled={savingPremove}
+                      aria-label="Toggle Multiple Premove"
+                      aria-pressed={multiplePremove}
+                    />
+                  </div>
+
+                  {showPremoveSaved && <div id="saveStatus">✓ Setting saved!</div>}
                 </div>
               )}
 
@@ -1182,7 +1198,6 @@ const Settings = () => {
         </main>
       </div>
 
-      {/* Delete Account Modal */}
       <div className={`modal-overlay ${showDeleteModal ? 'active' : ''}`} onClick={(e) => { if (e.target === e.currentTarget) setShowDeleteModal(false); }}>
         <div className="modal-box">
           <div className="modal-icon">◆</div>

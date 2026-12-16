@@ -84,14 +84,11 @@ function buildVirtualFen(baseFen, premoves, playerColor) {
   }
 }
 
-function clearLocalGame() {
-  localStorage.removeItem(LOCAL_GAME_KEY);
-}
 /**
  * Local game engine hook — ports public/js/board.js + public/js/bot.js.
  * Drives a single local Chess() instance for pass-and-play and bot games.
  */
-export default function useChessGame({ onGameOver, moveSoundsEnabled = true } = {}) {
+export default function useChessGame({ onGameOver, moveSoundsEnabled = true, multiplePremove = true } = {}) {
   const gameRef = useRef(new Chess());
   const [fen, setFen] = useState(gameRef.current.fen());
   const [selectedSquare, setSelectedSquare] = useState(null);

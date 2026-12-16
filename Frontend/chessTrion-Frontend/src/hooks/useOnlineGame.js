@@ -8,6 +8,30 @@ function formatTime(seconds) {
   const s = Math.max(0, seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+function forcePlayerTurnFen(fen, playerColor) {
+  const parts = fen.split(' ');
+  parts[1] = playerColor;
+  parts[3] = '-';
+  return parts.join(' ');
+}
+
+function buildVirtualFen(baseFen, premoves, playerColor) {
+  try {
+    const g = new Chess();
+    let fen = forcePlayerTurnFen(baseFen, playerColor);
+    if (!premoves || premoves.length === 0) return fen;
+    for (const p of premoves) {
+      fen = forcePlayerTurnFen(fen, playerColor);
+      g.load(fen);
+      const m = g.move({ from: p.from, to: p.to, promotion: p.promotion || 'q' });
+      if (!m) return forcePlayerTurnFen(fen, playerColor);
+      fen = g.fen();
+    }
+    return forcePlayerTurnFen(fen, playerColor);
+  } catch {
+    return baseFen;
+  }
+}
 
 export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoundsEnabled !== false } = {}) {
   const gameRef = useRef(new Chess());

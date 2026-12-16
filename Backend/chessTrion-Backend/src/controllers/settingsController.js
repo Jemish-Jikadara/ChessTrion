@@ -42,20 +42,26 @@ async function updateTheme(req, res) {
 // ── MULTIPLE PREMOVE TOGGLE ───────────────────────
 async function updateMultiplePremove(req, res) {
   try {
-    const { multiplePremove } = req.body;
+    if (!req.session?.user?.id) {
+      return res.status(401).json({ success: false, message: "Please login first." });
+    }
 
+    const { multiplePremove } = req.body;
     if (typeof multiplePremove !== "boolean") {
       return res.status(400).json({ success: false, message: "Invalid value." });
     }
 
     await User.findByIdAndUpdate(req.session.user.id, { multiplePremove });
-    req.session.user.multiplePremove = multiplePremove;
+    if (req.session.user) {
+      req.session.user.multiplePremove = multiplePremove;
+    }
 
     req.session.save((err) => {
       if (err) console.error("Session save error (premove):", err);
       res.json({ success: true, multiplePremove });
     });
   } catch (error) {
+    console.error("Update multiple premove error:", error);
     res.status(500).json({ success: false, message: error.message });
   }
 }
@@ -141,4 +147,4 @@ async function deleteAccount(req, res) {
   }
 }
 
-module.exports = { showSettings, updateTheme, updatePreferences, deleteAccount };
+module.exports = { showSettings, updateTheme, updatePreferences,updateMultiplePremove, deleteAccount };

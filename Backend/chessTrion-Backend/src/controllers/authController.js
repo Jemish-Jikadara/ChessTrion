@@ -26,7 +26,8 @@ function sessionUserFromDoc(user) {
     boardTheme: user.boardTheme,
     pieceStyle: user.pieceStyle,
     moveSoundsEnabled: user.moveSoundsEnabled,
-    profileImage: user.profileImage
+    profileImage: user.profileImage,
+    multiplePremove: user.multiplePremove !== false 
   };
 }
 
