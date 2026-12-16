@@ -7,10 +7,16 @@ import useOnlineGame from "../hooks/useOnlineGame";
 const OnlinePlay = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const online = useOnlineGame({ user });
-
-  const currentTheme =
-    user?.boardTheme || localStorage.getItem("boardTheme") || "classic";
+  const preferenceKey = (name) => `chesstrion:${user?.id || user?._id || 'guest'}:${name}`;
+  const savedSoundPreference = localStorage.getItem(preferenceKey('moveSoundsEnabled'));
+  const online = useOnlineGame({
+    user,
+    moveSoundsEnabled: savedSoundPreference === null
+      ? user?.moveSoundsEnabled !== false
+      : savedSoundPreference === 'true',
+  });
+  
+  const currentTheme = localStorage.getItem(preferenceKey('boardTheme')) || user?.boardTheme || 'classic';
   const [showResignOverlay, setShowResignOverlay] = useState(false);
   const [showGameOver, setShowGameOver] = useState(false);
     const [showChat, setShowChat] = useState(false);
@@ -1098,7 +1104,8 @@ const OnlinePlay = () => {
                   premoves={online.premoves}
                   displayBoard={online.displayBoard}
                   theme={currentTheme}
-                  disabled={online.gameOver}
+                  pieceTheme={localStorage.getItem(preferenceKey('pieceStyle')) || user?.pieceStyle || 'classic'}
+                  disabled={online.gameOver || online.turn !== online.playerColor}
                   onSquareClick={online.handleSquareClick}
                   onDragStart={online.handleDragStart}
                   onDrop={online.handleDrop}

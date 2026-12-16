@@ -18,7 +18,11 @@ const ratingSchema = new mongoose.Schema({
 
     rapidHistory: { type: [Number], default: [1200] },
     blitzHistory: { type: [Number], default: [1200] },
-    bulletHistory: { type: [Number], default: [1200] }
+    bulletHistory: { type: [Number], default: [1200] },
+
+    rapidHistoryDates: { type: [Date], default: [] },
+    blitzHistoryDates: { type: [Date], default: [] },
+    bulletHistoryDates: { type: [Date], default: [] }
 
 }, { timestamps: true });
 
