@@ -60,6 +60,7 @@ export default function useOnlineGame({ user } = {}) {
   const [promotionPending, setPromotionPending] = useState(null);
 
   const [premoves, setPremoves] = useState([]);
+  const [chatMessages, setChatMessages] = useState([]); // State for chat messages
   const premovesRef = useRef([]);
 
   const gameOverRef = useRef(false);
@@ -114,6 +115,7 @@ export default function useOnlineGame({ user } = {}) {
     if (disconnectTimerRef.current) clearInterval(disconnectTimerRef.current);
     premovesRef.current = [];
     setPremoves([]);
+    setChatMessages([]);
     saveOnlineGame(reason);
   }, [saveOnlineGame]);
 
@@ -188,6 +190,9 @@ export default function useOnlineGame({ user } = {}) {
         const last = restoredHistory[restoredHistory.length - 1];
         setLastMove({ from: last.from, to: last.to });
       } else { setLastMove(null); }
+      if (Array.isArray(data.chat)) {
+  setChatMessages(data.chat);
+}
       premovesRef.current = [];
       setPremoves([]);
       setSelectedSquare(null);
@@ -212,6 +217,9 @@ export default function useOnlineGame({ user } = {}) {
     const onOpponentResigned = () => finish('Opponent Resigned', 'You win!', 'opponent_resigned');
     const onGameAborted = () => finish('Game Aborted', 'Game was aborted.');
     const onFirstMoveTimeout = () => finish('Game Aborted', 'No moves in time.');
+    const onChatMessage = (msg) => {
+  setChatMessages((prev) => [...prev, msg]);
+};
 
     socket.on('opponentMove', onOpponentMove);
     socket.on('timerUpdate', onTimerUpdate);
@@ -225,6 +233,7 @@ export default function useOnlineGame({ user } = {}) {
     socket.on('opponentResigned', onOpponentResigned);
     socket.on('gameAborted', onGameAborted);
     socket.on('firstMoveTimeout', onFirstMoveTimeout);
+    socket.on('chatMessage', onChatMessage);
 
     return () => {
       socket.off('opponentMove', onOpponentMove);
@@ -239,6 +248,7 @@ export default function useOnlineGame({ user } = {}) {
       socket.off('opponentResigned', onOpponentResigned);
       socket.off('gameAborted', onGameAborted);
       socket.off('firstMoveTimeout', onFirstMoveTimeout);
+      socket.off('chatMessage', onChatMessage);
       if (disconnectTimerRef.current) clearInterval(disconnectTimerRef.current);
     };
   }, [invalid, roomId, afterMove, finish, playerColor, refresh]);
@@ -436,6 +446,17 @@ export default function useOnlineGame({ user } = {}) {
   const declineDraw = useCallback(() => { setDrawOffered(false); socketRef.current?.emit('declineDraw', { roomId }); }, [roomId]);
   const abort = useCallback(() => { socketRef.current?.emit('abortGame', { roomId }); finish('Game Aborted', 'Game was aborted.'); }, [roomId, finish]);
 
+    const sendChatMessage = useCallback((message) => {
+    if (!message || !message.trim()) return;
+    if (gameOverRef.current) return;
+
+    socketRef.current?.emit('sendChatMessage', {
+      roomId,
+      message: message.trim(),
+      sender: user?.username || 'Player',
+    });
+  }, [roomId, user]);
+
   const getDisplayBoard = () => {
     const g = gameRef.current;
     if (premovesRef.current.length === 0) return g.board();
@@ -470,7 +491,7 @@ export default function useOnlineGame({ user } = {}) {
     turn: gameRef.current.turn(), selectedSquare, legalMoves, lastMove, history,
     whiteTime, blackTime, formatTime, gameOver, gameOverInfo, drawOffered, canOfferDraw,
     showAbort, disconnectMessage, status, handleSquareClick, handleDragStart, handleDrop,
-    premoves, clearPremoves,
+    premoves, clearPremoves,chatMessages, sendChatMessage, 
     promotionPending, completePromotion, cancelPromotion,
     resign, offerDraw, acceptDraw, declineDraw, abort,
   };

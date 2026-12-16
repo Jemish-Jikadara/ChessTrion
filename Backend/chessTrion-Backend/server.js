@@ -133,6 +133,7 @@ function buildGameRoom({ roomId, tc, whitePlayer, blackPlayer }) {
 
     turn: "w",
     moves: [],
+    chat: [],//for live game chat system
 
     lastUpdate: Date.now(),
     timer: null,
@@ -343,6 +344,7 @@ io.on("connection", (socket) => {
         whiteTime: room.whiteTime,
         blackTime: room.blackTime,
         turn: room.turn,
+        chat: room.chat, // Send the chat history to the rejoining player
       });
     }
   });
@@ -379,6 +381,27 @@ io.on("connection", (socket) => {
       blackTime: room.blackTime,
       turn: room.turn,
     });
+  });
+    // ── LIVE GAME CHAT ──
+  socket.on("sendChatMessage", ({ roomId, message, sender }) => {
+  console.log("📨 BACKEND CHAT:", { roomId, message, sender });
+    const room = rooms[roomId];
+ if (!room) { console.log("❌ Room not found:", roomId); return; }
+    const text = String(message || "").trim().slice(0, 300); // max 300 chars
+    if (!text) return;
+
+    const chatMsg = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      sender: sender || "Player",
+      message: text,
+      timestamp: Date.now(),
+    };
+
+    room.chat.push(chatMsg);
+
+    io.to(roomId).emit("chatMessage", chatMsg);
+      console.log("✅ Emitted to room:", roomId);
+
   });
 
   // ── RESIGN ──

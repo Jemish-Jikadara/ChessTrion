@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import ChessBoard from "../components/ChessBoard";
@@ -13,6 +13,9 @@ const OnlinePlay = () => {
     user?.boardTheme || localStorage.getItem("boardTheme") || "classic";
   const [showResignOverlay, setShowResignOverlay] = useState(false);
   const [showGameOver, setShowGameOver] = useState(false);
+    const [showChat, setShowChat] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const chatEndRef = useRef(null);
 
   useEffect(() => {
     if (online.invalid) {
@@ -23,6 +26,12 @@ const OnlinePlay = () => {
   useEffect(() => {
     setShowGameOver(online.gameOver);
   }, [online.gameOver]);
+   
+  useEffect(() => {
+    if (chatEndRef.current) {
+      chatEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [online.chatMessages]);
 
   const handleResign = () => setShowResignOverlay(true);
   const confirmResign = () => {
@@ -33,8 +42,20 @@ const OnlinePlay = () => {
   const handleAcceptDraw = () => online.acceptDraw();
   const handleDeclineDraw = () => online.declineDraw();
   const handleAbort = () => online.abort();
-  const handleChat = () => alert("Live chat coming soon!");
-  const handleCloseGameOver = () => setShowGameOver(false);
+  const handleChat = () => setShowChat((prev) => !prev);
+
+  const handleSendChat = () => {
+    if (!chatInput.trim()) return;
+    online.sendChatMessage(chatInput);
+    setChatInput("");
+  };
+
+  const handleChatKeyDown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSendChat();
+    }
+  };  const handleCloseGameOver = () => setShowGameOver(false);
 
   if (online.invalid) return null;
 
@@ -122,6 +143,7 @@ const OnlinePlay = () => {
           gap:10px;
           position:relative;
         }
+
 
         /* =========================================================
            PLAYER STRIPS
@@ -319,7 +341,184 @@ const OnlinePlay = () => {
           font-weight:700;
           text-shadow:0 0 10px rgba(0,229,255,.5);
         }
+        /* =========================================================
+           LIVE CHAT
+           ========================================================= */
+        .og-chat-panel {
+          position:fixed;
+          bottom:90px;
+          right:20px;
+          width:320px;
+          max-height:420px;
+          background:
+            linear-gradient(180deg, rgba(0,229,255,.08), rgba(139,92,246,.04)),
+            #08081a;
+          border:1px solid rgba(0,229,255,.35);
+          border-radius:8px;
+          box-shadow:
+            0 0 40px rgba(0,229,255,.25),
+            0 0 80px rgba(255,45,149,.1);
+          display:flex;
+          flex-direction:column;
+          z-index:80;
+          overflow:hidden;
+        }
 
+        .og-chat-head {
+          display:flex;
+          align-items:center;
+          justify-content:space-between;
+          padding:12px 16px;
+          border-bottom:1px solid rgba(0,229,255,.2);
+        }
+
+        .og-chat-head span {
+          font-family:'Chakra Petch', sans-serif;
+          font-size:11px;
+          color:#00e5ff;
+          text-transform:uppercase;
+          letter-spacing:0.22em;
+          font-weight:700;
+          text-shadow:0 0 10px rgba(0,229,255,.5);
+        }
+
+        .og-chat-close {
+          background:transparent;
+          border:none;
+          color:#7d8ba8;
+          cursor:pointer;
+          font-size:16px;
+          line-height:1;
+        }
+
+        .og-chat-close:hover {
+          color:#ff6bb0;
+        }
+
+        .og-chat-messages {
+          flex:1;
+          overflow-y:auto;
+          padding:12px 16px;
+          display:flex;
+          flex-direction:column;
+          gap:8px;
+          min-height:160px;
+          max-height:280px;
+        }
+
+        .og-chat-messages::-webkit-scrollbar {
+          width:5px;
+        }
+        .og-chat-messages::-webkit-scrollbar-thumb {
+          background:rgba(0,229,255,.3);
+          border-radius:3px;
+        }
+
+        .og-chat-empty {
+          color:#5a6684;
+          font-family:'Chakra Petch', sans-serif;
+          font-size:11px;
+          text-align:center;
+          padding:20px 0;
+          letter-spacing:0.1em;
+          text-transform:uppercase;
+        }
+
+        .og-chat-msg {
+          display:flex;
+          flex-direction:column;
+          gap:2px;
+        }
+
+        .og-chat-msg.mine {
+          align-items:flex-end;
+        }
+
+        .og-chat-msg.theirs {
+          align-items:flex-start;
+        }
+
+        .og-chat-sender {
+          font-family:'Chakra Petch', sans-serif;
+          font-size:10px;
+          color:#7d8ba8;
+          letter-spacing:0.08em;
+          text-transform:uppercase;
+        }
+
+        .og-chat-bubble {
+          max-width:85%;
+          padding:8px 12px;
+          border-radius:6px;
+          font-size:13px;
+          line-height:1.4;
+          word-wrap:break-word;
+          font-family:'Inter', sans-serif;
+        }
+
+        .og-chat-msg.mine .og-chat-bubble {
+          background:linear-gradient(90deg, #00e5ff, #a8f8ff);
+          color:#050510;
+          font-weight:600;
+        }
+
+        .og-chat-msg.theirs .og-chat-bubble {
+          background:rgba(255,255,255,.08);
+          color:#e8f4ff;
+          border:1px solid rgba(255,255,255,.1);
+        }
+
+        .og-chat-input-row {
+          display:flex;
+          gap:6px;
+          padding:10px 12px;
+          border-top:1px solid rgba(0,229,255,.2);
+        }
+
+        .og-chat-input {
+          flex:1;
+          padding:8px 12px;
+          background:rgba(0,229,255,.04);
+          border:1px solid rgba(0,229,255,.25);
+          border-radius:4px;
+          color:#fff;
+          font-size:13px;
+          outline:none;
+          font-family:'Inter', sans-serif;
+        }
+
+        .og-chat-input:focus {
+          border-color:#00e5ff;
+          box-shadow:0 0 0 2px rgba(0,229,255,.15);
+        }
+
+        .og-chat-send {
+          padding:8px 14px;
+          background:linear-gradient(90deg, #00e5ff, #a8f8ff);
+          border:none;
+          border-radius:4px;
+          color:#050510;
+          font-family:'Chakra Petch', sans-serif;
+          font-size:11px;
+          font-weight:800;
+          letter-spacing:0.1em;
+          text-transform:uppercase;
+          cursor:pointer;
+        }
+
+        .og-chat-send:disabled {
+          opacity:0.4;
+          cursor:not-allowed;
+        }
+
+        @media (max-width: 760px) {
+          .og-chat-panel {
+            right:10px;
+            bottom:80px;
+            width:calc(100% - 20px);
+            max-width:340px;
+          }
+        }
         /* =========================================================
            ACTION BUTTONS
            ========================================================= */
@@ -989,12 +1188,13 @@ const OnlinePlay = () => {
                       ◆ Abort Game
                     </button>
                   )}
-                  <button
+                                  <button
                     className="og-btn og-btn-chat"
                     id="ogChatBtn"
                     onClick={handleChat}
+                    disabled={online.gameOver}
                   >
-                    ◆ Live Chat
+                    ◆ {showChat ? 'Hide Chat' : 'Live Chat'}
                   </button>
                 </div>
               </div>
@@ -1213,7 +1413,58 @@ const OnlinePlay = () => {
             </div>
           </div>
         )}
+        {/* Live Chat Panel */}
+        {console.log("Chat messages:", online.chatMessages)}
 
+        {showChat && !online.gameOver && (
+          <div className="og-chat-panel">
+            <div className="og-chat-head">
+              <span>Live Chat</span>
+              <button className="og-chat-close" onClick={() => setShowChat(false)}>✕</button>
+            </div>
+
+            <div className="og-chat-messages">
+              {online.chatMessages.length === 0 ? (
+                <div className="og-chat-empty">No messages yet</div>
+              ) : (
+                online.chatMessages.map((msg) => {
+                  const isMine = msg.sender === user?.username;
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`og-chat-msg ${isMine ? "mine" : "theirs"}`}
+                    >
+                      <span className="og-chat-sender">
+                        {isMine ? "You" : msg.sender}
+                      </span>
+                      <div className="og-chat-bubble">{msg.message}</div>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={chatEndRef} />
+            </div>
+
+            <div className="og-chat-input-row">
+              <input
+                type="text"
+                className="og-chat-input"
+                placeholder="Type a message..."
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={handleChatKeyDown}
+                maxLength={300}
+              />
+              <button
+                className="og-chat-send"
+                onClick={handleSendChat}
+                disabled={!chatInput.trim()}
+              >
+                Send
+              </button>
+            </div>
+          </div>
+        )}
         {/* Hidden spans for JS compatibility */}
         <span id="playerColorLabel" style={{ display: "none" }}></span>
         <span id="onlineTurnLabel" style={{ display: "none" }}></span>
