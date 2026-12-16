@@ -30,7 +30,31 @@ async function updateTheme(req, res) {
     await User.findByIdAndUpdate(req.session.user.id, { boardTheme });
     req.session.user.boardTheme = boardTheme;
 
-    res.json({ success: true, boardTheme });
+    req.session.save((err) => {
+      if (err) console.error("Session save error (theme):", err);
+      res.json({ success: true, boardTheme });
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+// ── MULTIPLE PREMOVE TOGGLE ───────────────────────
+async function updateMultiplePremove(req, res) {
+  try {
+    const { multiplePremove } = req.body;
+
+    if (typeof multiplePremove !== "boolean") {
+      return res.status(400).json({ success: false, message: "Invalid value." });
+    }
+
+    await User.findByIdAndUpdate(req.session.user.id, { multiplePremove });
+    req.session.user.multiplePremove = multiplePremove;
+
+    req.session.save((err) => {
+      if (err) console.error("Session save error (premove):", err);
+      res.json({ success: true, multiplePremove });
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -93,7 +117,7 @@ async function deleteAccount(req, res) {
     await Rating.deleteOne({ user: userId });
     await Statistic.deleteOne({ user: userId });
     await Friend.deleteOne({ user: userId });
-    
+
     // Dusre users ke friend lists se bhi hatao
     await Friend.updateMany(
       { $or: [{ friends: userId }, { friendRequests: userId }] },

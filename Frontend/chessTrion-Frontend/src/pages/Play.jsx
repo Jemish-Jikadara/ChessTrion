@@ -38,6 +38,7 @@ const Play = () => {
         console.error('Auto-save game failed:', err);
       }
     },
+    multiplePremove: user?.multiplePremove ?? true,
   });
 
   const [screen, setScreen] = useState('mode');
@@ -1851,6 +1852,8 @@ const Play = () => {
                       selectedSquare={chess.selectedSquare}
                       legalMoves={chess.legalMoves}
                       lastMove={chess.lastMove}
+                      premoves={chess.premoves}
+                      displayBoard={chess.displayBoard}
                       checkedSquare={null}
                       theme={localStorage.getItem(preferenceKey('boardTheme')) || user?.boardTheme || 'classic'}
                       pieceTheme={localStorage.getItem(preferenceKey('pieceStyle')) || user?.pieceStyle || 'classic'}
@@ -1858,6 +1861,7 @@ const Play = () => {
                       onSquareClick={chess.handleSquareClick}
                       onDragStart={chess.handleDragStart}
                       onDrop={chess.handleDrop}
+                      onRightClick={() => chess.clearPremoves()}
                     />
                   </div>
 

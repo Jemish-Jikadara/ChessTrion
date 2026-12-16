@@ -249,11 +249,27 @@ if (user.isVerified === false) {
 }
 
 // ── CURRENT SESSION USER ──────────────────────
-function getMe(req, res) {
-  if (!req.session.user) {
-    return res.status(401).json({ success: false, message: "Not authenticated." });
+// ── CURRENT SESSION USER ──────────────────────
+async function getMe(req, res) {
+  try {
+    if (!req.session || !req.session.user) {
+      return res.status(401).json({ success: false, message: "Not authenticated." });
+    }
+
+    const freshUser = await User.findById(req.session.user.id).lean();
+    if (!freshUser) {
+      return res.status(401).json({ success: false, message: "User not found." });
+    }
+
+    // Overwrite session with fresh data — this is what stops the settings reset
+    req.session.user = sessionUserFromDoc(freshUser);
+    req.session.save(() => {
+      res.json({ success: true, user: req.session.user });
+    });
+  } catch (err) {
+    console.error("getMe error:", err);
+    res.status(500).json({ success: false, message: "Something went wrong." });
   }
-  res.json({ success: true, user: req.session.user });
 }
 
 // ── PROFILE ───────────────────────────────────
@@ -306,8 +322,8 @@ async function getPublicProfile(req, res) {
     // Escape regex characters to prevent errors/injection
     const safeUsername = username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-    const user = await User.findOne({ 
-      username: { $regex: new RegExp(`^${safeUsername}$`, 'i') } 
+    const user = await User.findOne({
+      username: { $regex: new RegExp(`^${safeUsername}$`, 'i') }
     }).lean();
 
     if (!user) {

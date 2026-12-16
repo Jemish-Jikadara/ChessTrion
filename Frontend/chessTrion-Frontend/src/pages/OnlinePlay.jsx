@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import ChessBoard from '../components/ChessBoard';
-import useOnlineGame from '../hooks/useOnlineGame';
+import { useEffect, useState, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import ChessBoard from "../components/ChessBoard";
+import useOnlineGame from "../hooks/useOnlineGame";
 
 const OnlinePlay = () => {
   const { user } = useAuth();
@@ -19,16 +19,25 @@ const OnlinePlay = () => {
   const currentTheme = localStorage.getItem(preferenceKey('boardTheme')) || user?.boardTheme || 'classic';
   const [showResignOverlay, setShowResignOverlay] = useState(false);
   const [showGameOver, setShowGameOver] = useState(false);
+    const [showChat, setShowChat] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const chatEndRef = useRef(null);
 
   useEffect(() => {
     if (online.invalid) {
-      navigate('/online');
+      navigate("/online");
     }
   }, [online.invalid, navigate]);
 
   useEffect(() => {
     setShowGameOver(online.gameOver);
   }, [online.gameOver]);
+   
+  useEffect(() => {
+    if (chatEndRef.current) {
+      chatEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [online.chatMessages]);
 
   const handleResign = () => setShowResignOverlay(true);
   const confirmResign = () => {
@@ -39,14 +48,28 @@ const OnlinePlay = () => {
   const handleAcceptDraw = () => online.acceptDraw();
   const handleDeclineDraw = () => online.declineDraw();
   const handleAbort = () => online.abort();
-  const handleChat = () => alert('Live chat coming soon!');
-  const handleCloseGameOver = () => setShowGameOver(false);
+  const handleChat = () => setShowChat((prev) => !prev);
+
+  const handleSendChat = () => {
+    if (!chatInput.trim()) return;
+    online.sendChatMessage(chatInput);
+    setChatInput("");
+  };
+
+  const handleChatKeyDown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSendChat();
+    }
+  };  const handleCloseGameOver = () => setShowGameOver(false);
 
   if (online.invalid) return null;
 
   const isMyTurn = online.turn === online.playerColor;
-  const myTime = online.playerColor === 'w' ? online.whiteTime : online.blackTime;
-  const oppTime = online.playerColor === 'w' ? online.blackTime : online.whiteTime;
+  const myTime =
+    online.playerColor === "w" ? online.whiteTime : online.blackTime;
+  const oppTime =
+    online.playerColor === "w" ? online.blackTime : online.whiteTime;
 
   const historyPairs = [];
   for (let i = 0; i < online.history.length; i += 2) {
@@ -126,6 +149,7 @@ const OnlinePlay = () => {
           gap:10px;
           position:relative;
         }
+
 
         /* =========================================================
            PLAYER STRIPS
@@ -323,7 +347,184 @@ const OnlinePlay = () => {
           font-weight:700;
           text-shadow:0 0 10px rgba(0,229,255,.5);
         }
+        /* =========================================================
+           LIVE CHAT
+           ========================================================= */
+        .og-chat-panel {
+          position:fixed;
+          bottom:90px;
+          right:20px;
+          width:320px;
+          max-height:420px;
+          background:
+            linear-gradient(180deg, rgba(0,229,255,.08), rgba(139,92,246,.04)),
+            #08081a;
+          border:1px solid rgba(0,229,255,.35);
+          border-radius:8px;
+          box-shadow:
+            0 0 40px rgba(0,229,255,.25),
+            0 0 80px rgba(255,45,149,.1);
+          display:flex;
+          flex-direction:column;
+          z-index:80;
+          overflow:hidden;
+        }
 
+        .og-chat-head {
+          display:flex;
+          align-items:center;
+          justify-content:space-between;
+          padding:12px 16px;
+          border-bottom:1px solid rgba(0,229,255,.2);
+        }
+
+        .og-chat-head span {
+          font-family:'Chakra Petch', sans-serif;
+          font-size:11px;
+          color:#00e5ff;
+          text-transform:uppercase;
+          letter-spacing:0.22em;
+          font-weight:700;
+          text-shadow:0 0 10px rgba(0,229,255,.5);
+        }
+
+        .og-chat-close {
+          background:transparent;
+          border:none;
+          color:#7d8ba8;
+          cursor:pointer;
+          font-size:16px;
+          line-height:1;
+        }
+
+        .og-chat-close:hover {
+          color:#ff6bb0;
+        }
+
+        .og-chat-messages {
+          flex:1;
+          overflow-y:auto;
+          padding:12px 16px;
+          display:flex;
+          flex-direction:column;
+          gap:8px;
+          min-height:160px;
+          max-height:280px;
+        }
+
+        .og-chat-messages::-webkit-scrollbar {
+          width:5px;
+        }
+        .og-chat-messages::-webkit-scrollbar-thumb {
+          background:rgba(0,229,255,.3);
+          border-radius:3px;
+        }
+
+        .og-chat-empty {
+          color:#5a6684;
+          font-family:'Chakra Petch', sans-serif;
+          font-size:11px;
+          text-align:center;
+          padding:20px 0;
+          letter-spacing:0.1em;
+          text-transform:uppercase;
+        }
+
+        .og-chat-msg {
+          display:flex;
+          flex-direction:column;
+          gap:2px;
+        }
+
+        .og-chat-msg.mine {
+          align-items:flex-end;
+        }
+
+        .og-chat-msg.theirs {
+          align-items:flex-start;
+        }
+
+        .og-chat-sender {
+          font-family:'Chakra Petch', sans-serif;
+          font-size:10px;
+          color:#7d8ba8;
+          letter-spacing:0.08em;
+          text-transform:uppercase;
+        }
+
+        .og-chat-bubble {
+          max-width:85%;
+          padding:8px 12px;
+          border-radius:6px;
+          font-size:13px;
+          line-height:1.4;
+          word-wrap:break-word;
+          font-family:'Inter', sans-serif;
+        }
+
+        .og-chat-msg.mine .og-chat-bubble {
+          background:linear-gradient(90deg, #00e5ff, #a8f8ff);
+          color:#050510;
+          font-weight:600;
+        }
+
+        .og-chat-msg.theirs .og-chat-bubble {
+          background:rgba(255,255,255,.08);
+          color:#e8f4ff;
+          border:1px solid rgba(255,255,255,.1);
+        }
+
+        .og-chat-input-row {
+          display:flex;
+          gap:6px;
+          padding:10px 12px;
+          border-top:1px solid rgba(0,229,255,.2);
+        }
+
+        .og-chat-input {
+          flex:1;
+          padding:8px 12px;
+          background:rgba(0,229,255,.04);
+          border:1px solid rgba(0,229,255,.25);
+          border-radius:4px;
+          color:#fff;
+          font-size:13px;
+          outline:none;
+          font-family:'Inter', sans-serif;
+        }
+
+        .og-chat-input:focus {
+          border-color:#00e5ff;
+          box-shadow:0 0 0 2px rgba(0,229,255,.15);
+        }
+
+        .og-chat-send {
+          padding:8px 14px;
+          background:linear-gradient(90deg, #00e5ff, #a8f8ff);
+          border:none;
+          border-radius:4px;
+          color:#050510;
+          font-family:'Chakra Petch', sans-serif;
+          font-size:11px;
+          font-weight:800;
+          letter-spacing:0.1em;
+          text-transform:uppercase;
+          cursor:pointer;
+        }
+
+        .og-chat-send:disabled {
+          opacity:0.4;
+          cursor:not-allowed;
+        }
+
+        @media (max-width: 760px) {
+          .og-chat-panel {
+            right:10px;
+            bottom:80px;
+            width:calc(100% - 20px);
+            max-width:340px;
+          }
+        }
         /* =========================================================
            ACTION BUTTONS
            ========================================================= */
@@ -852,43 +1053,55 @@ const OnlinePlay = () => {
       <div className="og-page">
         <main>
           <div className="og-layout">
-
             {/* LEFT: BOARD PANEL */}
             <div className="og-board-panel">
-
               {/* Opponent strip (top) */}
-              <div className={`og-player-strip ${!isMyTurn && !online.gameOver ? 'active-turn' : ''}`} id="ogOpponentStrip">
+              <div
+                className={`og-player-strip ${!isMyTurn && !online.gameOver ? "active-turn" : ""}`}
+                id="ogOpponentStrip"
+              >
                 <div className="og-player-left">
                   <div className="og-avatar black-av" id="ogOpponentAvatar">
-                    {online.opponent?.username?.charAt(0)?.toUpperCase() || '?'}
+                    {online.opponent?.username?.charAt(0)?.toUpperCase() || "?"}
                   </div>
                   <div className="og-player-info">
                     <div className="og-player-name" id="ogOpponentName">
-                      {online.opponent?.username || 'Opponent'}
+                      {online.opponent?.username || "Opponent"}
                     </div>
                     <div className="og-player-rating" id="ogOpponentRating">
-                      {online.disconnectMessage || (online.timeControl?.label || '')}
+                      {online.disconnectMessage ||
+                        online.timeControl?.label ||
+                        ""}
                     </div>
                   </div>
                 </div>
-                <div className="og-player-clock" id="ogOpponentClock">{online.formatTime(oppTime)}</div>
+                <div className="og-player-clock" id="ogOpponentClock">
+                  {online.formatTime(oppTime)}
+                </div>
               </div>
 
               {/* Status bar */}
               <div className="og-status-bar">
-                <span className="og-turn-label" id="ogTurnLabel">{online.turn === 'w' ? 'White to move' : 'Black to move'}</span>
-                <span className={`og-status-badge ${online.status.type}`} id="ogStatusBadge">{online.status.text}</span>
+                <span className="og-turn-label" id="ogTurnLabel">
+                  {online.turn === "w" ? "White to move" : "Black to move"}
+                </span>
+                <span
+                  className={`og-status-badge ${online.status.type}`}
+                  id="ogStatusBadge"
+                >
+                  {online.status.text}
+                </span>
               </div>
 
               {/* Board */}
               <div className="og-board-wrap">
                 <ChessBoard
                   board={online.board}
-                  orientation={online.playerColor || 'w'}
+                  orientation={online.playerColor || "w"}
                   selectedSquare={online.selectedSquare}
                   legalMoves={online.legalMoves}
                   lastMove={online.lastMove}
-                  premove={online.premove}
+                  premoves={online.premoves}
                   displayBoard={online.displayBoard}
                   theme={currentTheme}
                   pieceTheme={localStorage.getItem(preferenceKey('pieceStyle')) || user?.pieceStyle || 'classic'}
@@ -896,37 +1109,58 @@ const OnlinePlay = () => {
                   onSquareClick={online.handleSquareClick}
                   onDragStart={online.handleDragStart}
                   onDrop={online.handleDrop}
+                  onRightClick={() => online.clearPremoves()}
                 />
               </div>
 
               {/* My strip (bottom) */}
-              <div className={`og-player-strip ${isMyTurn && !online.gameOver ? 'active-turn' : ''} ${myTime <= 10 && myTime > 0 ? 'low-time' : ''}`} id="ogMyStrip">
+              <div
+                className={`og-player-strip ${isMyTurn && !online.gameOver ? "active-turn" : ""} ${myTime <= 10 && myTime > 0 ? "low-time" : ""}`}
+                id="ogMyStrip"
+              >
                 <div className="og-player-left">
                   <div className="og-avatar white-av" id="ogMyAvatar">
-                    {user?.username?.charAt(0)?.toUpperCase() || 'Y'}
+                    {user?.username?.charAt(0)?.toUpperCase() || "Y"}
                   </div>
                   <div className="og-player-info">
-                    <div className="og-player-name" id="ogMyName">{user?.username || 'You'}</div>
+                    <div className="og-player-name" id="ogMyName">
+                      {user?.username || "You"}
+                    </div>
                     <div className="og-player-rating" id="ogMyRating">
-                      {user?.rapidRating || user?.blitzRating || user?.bulletRating || 1200}
+                      {user?.rapidRating ||
+                        user?.blitzRating ||
+                        user?.bulletRating ||
+                        1200}
                     </div>
                   </div>
                 </div>
-                <div className="og-player-clock" id="ogMyClock">{online.formatTime(myTime)}</div>
+                <div className="og-player-clock" id="ogMyClock">
+                  {online.formatTime(myTime)}
+                </div>
               </div>
-
             </div>
 
             {/* RIGHT: SIDE PANEL */}
             <div className="og-side-panel">
-
               {/* Draw offer banner */}
               {online.drawOffered && (
                 <div className="og-draw-banner" id="ogDrawBanner">
                   <p>Opponent offered a draw!</p>
                   <div className="og-draw-banner-btns">
-                    <button className="og-draw-accept" id="ogDrawAcceptBtn" onClick={handleAcceptDraw}>Accept</button>
-                    <button className="og-draw-decline" id="ogDrawDeclineBtn" onClick={handleDeclineDraw}>Decline</button>
+                    <button
+                      className="og-draw-accept"
+                      id="ogDrawAcceptBtn"
+                      onClick={handleAcceptDraw}
+                    >
+                      Accept
+                    </button>
+                    <button
+                      className="og-draw-decline"
+                      id="ogDrawDeclineBtn"
+                      onClick={handleDeclineDraw}
+                    >
+                      Decline
+                    </button>
                   </div>
                 </div>
               )}
@@ -935,12 +1169,40 @@ const OnlinePlay = () => {
               <div className="og-side-card">
                 <div className="og-side-card-label">Actions</div>
                 <div className="og-actions">
-                  <button className="og-btn og-btn-resign" id="ogResignBtn" onClick={handleResign} disabled={online.gameOver}>◆ Resign</button>
-                  <button className="og-btn og-btn-draw" id="ogDrawBtn" onClick={handleDrawOffer} disabled={!online.canOfferDraw || online.gameOver}>◆ Offer Draw</button>
+                  <button
+                    className="og-btn og-btn-resign"
+                    id="ogResignBtn"
+                    onClick={handleResign}
+                    disabled={online.gameOver}
+                  >
+                    ◆ Resign
+                  </button>
+                  <button
+                    className="og-btn og-btn-draw"
+                    id="ogDrawBtn"
+                    onClick={handleDrawOffer}
+                    disabled={!online.canOfferDraw || online.gameOver}
+                  >
+                    ◆ Offer Draw
+                  </button>
                   {online.showAbort && (
-                    <button className="og-btn og-btn-abort" id="ogAbortBtn" onClick={handleAbort} disabled={online.gameOver}>◆ Abort Game</button>
+                    <button
+                      className="og-btn og-btn-abort"
+                      id="ogAbortBtn"
+                      onClick={handleAbort}
+                      disabled={online.gameOver}
+                    >
+                      ◆ Abort Game
+                    </button>
                   )}
-                  <button className="og-btn og-btn-chat" id="ogChatBtn" onClick={handleChat}>◆ Live Chat</button>
+                                  <button
+                    className="og-btn og-btn-chat"
+                    id="ogChatBtn"
+                    onClick={handleChat}
+                    disabled={online.gameOver}
+                  >
+                    ◆ {showChat ? 'Hide Chat' : 'Live Chat'}
+                  </button>
                 </div>
               </div>
 
@@ -949,111 +1211,133 @@ const OnlinePlay = () => {
                 <div className="og-moves-label">Move History</div>
                 <div className="og-move-list" id="onlineMoveHistory">
                   {historyPairs.length === 0 ? (
-                    <p style={{
-                      color:'#7d8ba8',
-                      fontSize:'12px',
-                      fontFamily:"'Chakra Petch', sans-serif",
-                      letterSpacing:'0.14em',
-                      textTransform:'uppercase',
-                      textAlign:'center',
-                      padding:'16px 8px'
-                    }}>No moves yet.</p>
+                    <p
+                      style={{
+                        color: "#7d8ba8",
+                        fontSize: "12px",
+                        fontFamily: "'Chakra Petch', sans-serif",
+                        letterSpacing: "0.14em",
+                        textTransform: "uppercase",
+                        textAlign: "center",
+                        padding: "16px 8px",
+                      }}
+                    >
+                      No moves yet.
+                    </p>
                   ) : (
                     historyPairs.map((move, i) => (
                       <div key={i} className="og-move-item">
-                        <strong>{move.num}.</strong> {move.white} {move.black && <span>{move.black}</span>}
+                        <strong>{move.num}.</strong> {move.white}{" "}
+                        {move.black && <span>{move.black}</span>}
                       </div>
                     ))
                   )}
                 </div>
               </div>
-
             </div>
           </div>
         </main>
         {/* Pawn Promotion Modal */}
         {online.promotionPending && (
-          <div style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(5,5,16,0.9)',
-            backdropFilter: 'blur(10px)',
-            display: 'grid',
-            placeItems: 'center',
-            zIndex: 200,
-          }}>
-            <div style={{
-              background: 'linear-gradient(180deg, rgba(0,229,255,.08), rgba(139,92,246,.04)), #08081a',
-              border: '2px solid #00e5ff',
-              borderRadius: '8px',
-              padding: '32px 28px',
-              textAlign: 'center',
-              boxShadow: '0 0 70px rgba(0,229,255,.4)',
-              maxWidth: '420px',
-              width: '90%',
-            }}>
-              <div style={{
-                fontFamily: 'Chakra Petch, sans-serif',
-                fontSize: '11px',
-                letterSpacing: '.24em',
-                color: '#00e5ff',
-                textTransform: 'uppercase',
-                marginBottom: '16px',
-                fontWeight: 700,
-              }}>
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(5,5,16,0.9)",
+              backdropFilter: "blur(10px)",
+              display: "grid",
+              placeItems: "center",
+              zIndex: 200,
+            }}
+          >
+            <div
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(0,229,255,.08), rgba(139,92,246,.04)), #08081a",
+                border: "2px solid #00e5ff",
+                borderRadius: "8px",
+                padding: "32px 28px",
+                textAlign: "center",
+                boxShadow: "0 0 70px rgba(0,229,255,.4)",
+                maxWidth: "420px",
+                width: "90%",
+              }}
+            >
+              <div
+                style={{
+                  fontFamily: "Chakra Petch, sans-serif",
+                  fontSize: "11px",
+                  letterSpacing: ".24em",
+                  color: "#00e5ff",
+                  textTransform: "uppercase",
+                  marginBottom: "16px",
+                  fontWeight: 700,
+                }}
+              >
                 [ Promote Pawn ]
               </div>
-              <h2 style={{
-                fontFamily: 'Orbitron, sans-serif',
-                fontSize: '20px',
-                color: '#fff',
-                marginBottom: '24px',
-                textTransform: 'uppercase',
-              }}>
+              <h2
+                style={{
+                  fontFamily: "Orbitron, sans-serif",
+                  fontSize: "20px",
+                  color: "#fff",
+                  marginBottom: "24px",
+                  textTransform: "uppercase",
+                }}
+              >
                 Choose Piece
               </h2>
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "10px",
+                  justifyContent: "center",
+                }}
+              >
                 {[
-                  { piece: 'q', label: 'Queen', symbol: '♛' },
-                  { piece: 'r', label: 'Rook', symbol: '♜' },
-                  { piece: 'b', label: 'Bishop', symbol: '♝' },
-                  { piece: 'n', label: 'Knight', symbol: '♞' },
+                  { piece: "q", label: "Queen", symbol: "♛" },
+                  { piece: "r", label: "Rook", symbol: "♜" },
+                  { piece: "b", label: "Bishop", symbol: "♝" },
+                  { piece: "n", label: "Knight", symbol: "♞" },
                 ].map(({ piece, label, symbol }) => (
                   <button
                     key={piece}
                     type="button"
                     onClick={() => online.completePromotion(piece)}
                     style={{
-                      background: 'rgba(0,229,255,.06)',
-                      border: '1px solid rgba(0,229,255,.4)',
-                      borderRadius: '6px',
-                      padding: '16px 10px',
-                      cursor: 'pointer',
-                      color: '#fff',
-                      fontSize: '42px',
-                      minWidth: '72px',
-                      transition: 'all .2s ease',
+                      background: "rgba(0,229,255,.06)",
+                      border: "1px solid rgba(0,229,255,.4)",
+                      borderRadius: "6px",
+                      padding: "16px 10px",
+                      cursor: "pointer",
+                      color: "#fff",
+                      fontSize: "42px",
+                      minWidth: "72px",
+                      transition: "all .2s ease",
                     }}
                     onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'rgba(0,229,255,.2)';
-                      e.currentTarget.style.transform = 'scale(1.08)';
-                      e.currentTarget.style.boxShadow = '0 0 24px rgba(0,229,255,.7)';
+                      e.currentTarget.style.background = "rgba(0,229,255,.2)";
+                      e.currentTarget.style.transform = "scale(1.08)";
+                      e.currentTarget.style.boxShadow =
+                        "0 0 24px rgba(0,229,255,.7)";
                     }}
                     onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'rgba(0,229,255,.06)';
-                      e.currentTarget.style.transform = 'scale(1)';
-                      e.currentTarget.style.boxShadow = 'none';
+                      e.currentTarget.style.background = "rgba(0,229,255,.06)";
+                      e.currentTarget.style.transform = "scale(1)";
+                      e.currentTarget.style.boxShadow = "none";
                     }}
                   >
                     {symbol}
-                    <div style={{
-                      fontSize: '10px',
-                      marginTop: '4px',
-                      color: '#7d8ba8',
-                      letterSpacing: '.1em',
-                      textTransform: 'uppercase',
-                      fontFamily: 'Chakra Petch, sans-serif',
-                    }}>
+                    <div
+                      style={{
+                        fontSize: "10px",
+                        marginTop: "4px",
+                        color: "#7d8ba8",
+                        letterSpacing: ".1em",
+                        textTransform: "uppercase",
+                        fontFamily: "Chakra Petch, sans-serif",
+                      }}
+                    >
                       {label}
                     </div>
                   </button>
@@ -1063,17 +1347,17 @@ const OnlinePlay = () => {
                 type="button"
                 onClick={online.cancelPromotion}
                 style={{
-                  marginTop: '20px',
-                  background: 'transparent',
-                  border: '1px solid rgba(0,229,255,.25)',
-                  borderRadius: '4px',
-                  color: '#7d8ba8',
-                  padding: '8px 20px',
-                  cursor: 'pointer',
-                  fontSize: '11px',
-                  letterSpacing: '.14em',
-                  textTransform: 'uppercase',
-                  fontFamily: 'Chakra Petch, sans-serif',
+                  marginTop: "20px",
+                  background: "transparent",
+                  border: "1px solid rgba(0,229,255,.25)",
+                  borderRadius: "4px",
+                  color: "#7d8ba8",
+                  padding: "8px 20px",
+                  cursor: "pointer",
+                  fontSize: "11px",
+                  letterSpacing: ".14em",
+                  textTransform: "uppercase",
+                  fontFamily: "Chakra Petch, sans-serif",
                 }}
               >
                 Cancel
@@ -1088,8 +1372,20 @@ const OnlinePlay = () => {
               <h3>Resign Game?</h3>
               <p>Are you sure you want to resign? This will count as a loss.</p>
               <div className="og-confirm-btns">
-                <button className="og-confirm-yes" id="ogResignConfirmBtn" onClick={confirmResign}>Yes, Resign</button>
-                <button className="og-confirm-no" id="ogResignCancelBtn" onClick={() => setShowResignOverlay(false)}>Cancel</button>
+                <button
+                  className="og-confirm-yes"
+                  id="ogResignConfirmBtn"
+                  onClick={confirmResign}
+                >
+                  Yes, Resign
+                </button>
+                <button
+                  className="og-confirm-no"
+                  id="ogResignCancelBtn"
+                  onClick={() => setShowResignOverlay(false)}
+                >
+                  Cancel
+                </button>
               </div>
             </div>
           </div>
@@ -1124,13 +1420,64 @@ const OnlinePlay = () => {
             </div>
           </div>
         )}
+        {/* Live Chat Panel */}
+        {console.log("Chat messages:", online.chatMessages)}
 
+        {showChat && !online.gameOver && (
+          <div className="og-chat-panel">
+            <div className="og-chat-head">
+              <span>Live Chat</span>
+              <button className="og-chat-close" onClick={() => setShowChat(false)}>✕</button>
+            </div>
+
+            <div className="og-chat-messages">
+              {online.chatMessages.length === 0 ? (
+                <div className="og-chat-empty">No messages yet</div>
+              ) : (
+                online.chatMessages.map((msg) => {
+                  const isMine = msg.sender === user?.username;
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`og-chat-msg ${isMine ? "mine" : "theirs"}`}
+                    >
+                      <span className="og-chat-sender">
+                        {isMine ? "You" : msg.sender}
+                      </span>
+                      <div className="og-chat-bubble">{msg.message}</div>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={chatEndRef} />
+            </div>
+
+            <div className="og-chat-input-row">
+              <input
+                type="text"
+                className="og-chat-input"
+                placeholder="Type a message..."
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={handleChatKeyDown}
+                maxLength={300}
+              />
+              <button
+                className="og-chat-send"
+                onClick={handleSendChat}
+                disabled={!chatInput.trim()}
+              >
+                Send
+              </button>
+            </div>
+          </div>
+        )}
         {/* Hidden spans for JS compatibility */}
-        <span id="playerColorLabel" style={{ display: 'none' }}></span>
-        <span id="onlineTurnLabel" style={{ display: 'none' }}></span>
-        <span id="onlineStatusLabel" style={{ display: 'none' }}></span>
-        <span id="opponentName" style={{ display: 'none' }}></span>
-        <span id="onlineGameInfo" style={{ display: 'none' }}></span>
+        <span id="playerColorLabel" style={{ display: "none" }}></span>
+        <span id="onlineTurnLabel" style={{ display: "none" }}></span>
+        <span id="onlineStatusLabel" style={{ display: "none" }}></span>
+        <span id="opponentName" style={{ display: "none" }}></span>
+        <span id="onlineGameInfo" style={{ display: "none" }}></span>
       </div>
     </>
   );

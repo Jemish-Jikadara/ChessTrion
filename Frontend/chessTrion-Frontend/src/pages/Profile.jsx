@@ -711,6 +711,13 @@ const Profile = () => {
           box-shadow: inset 0 0 8px rgba(182,255,60,0.15);
         }
 
+        .game-actions {
+          display: flex;
+          gap: 6px;
+          align-items: center;
+          flex-wrap: nowrap;
+        }
+
         .btn-watch {
           padding: 5px 12px;
           background: rgba(0,229,255,0.06);
@@ -724,6 +731,11 @@ const Profile = () => {
           font-weight: 700;
           letter-spacing: 0.14em;
           text-transform: uppercase;
+          white-space: nowrap;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
         }
 
         .btn-watch:hover {
@@ -731,6 +743,32 @@ const Profile = () => {
           border-color: var(--h-cyan);
           color: var(--h-cyan-3);
           box-shadow: 0 0 14px rgba(0,229,255,0.5);
+        }
+
+        .btn-review {
+          padding: 5px 12px;
+          background: rgba(255,45,149,0.06);
+          border: 1px solid rgba(255,45,149,0.3);
+          border-radius: 4px;
+          color: var(--h-pink-2);
+          font-family: var(--h-font-tech);
+          font-size: 10.5px;
+          transition: all 0.2s ease;
+          font-weight: 700;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          white-space: nowrap;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+        }
+
+        .btn-review:hover {
+          background: rgba(255,45,149,0.14);
+          border-color: rgba(255,45,149,0.7);
+          color: #ff9ecb;
+          box-shadow: 0 0 14px rgba(255,45,149,0.5);
         }
 
         .empty-row {
@@ -855,6 +893,12 @@ const Profile = () => {
           .profile-body table td:nth-child(5),
           .profile-body table th:nth-child(6),
           .profile-body table td:nth-child(6) { display: none; }
+          .btn-watch,
+          .btn-review {
+            padding: 4px 8px;
+            font-size: 9.5px;
+            letter-spacing: 0.1em;
+          }
         }
 
         @media (max-width: 480px) {
@@ -1004,7 +1048,12 @@ const Profile = () => {
                           </td>
                           <td>{game.totalMoves}</td>
                           <td>{new Date(game.createdAt).toLocaleDateString()}</td>
-                          <td><Link to={`/game/${game._id}`} className="btn-watch">▶ View</Link></td>
+                          <td>
+                            <div className="game-actions">
+                              <Link to={`/game/${game._id}`} className="btn-watch">▶ View</Link>
+                              <button type="button" className="btn-review">★ Review</button>
+                            </div>
+                          </td>
                         </tr>
                       ))
                     )}

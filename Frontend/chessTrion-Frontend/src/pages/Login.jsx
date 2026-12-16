@@ -546,7 +546,7 @@ const Login = () => {
               New to ChessTrion? <Link to="/register">Create account</Link>
             </p>
             <a
-  href={`${import.meta.env.VITE_API_URL || 'https://chesstrion-backend.onrender.com/auth/google'}/auth/google`}
+  href={`${import.meta.env.VITE_API_URL || 'https://chesstrion-backend.onrender.com'}/auth/google`}
   className="google-btn"
   style={{
     display: 'flex',
