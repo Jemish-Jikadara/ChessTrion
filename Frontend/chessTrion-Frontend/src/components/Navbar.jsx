@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 const Navbar = () => {
   const { user } = useAuth();
   const initials = user?.username?.[0]?.toUpperCase() || 'U';
-  const [isMenuOpen, setIsMenuOpen] = useState(false); // ✅ State for mobile menu
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
     <>
@@ -16,7 +16,7 @@ const Navbar = () => {
             ChessTrion
           </Link>
 
-          {/* ✅ Desktop Links */}
+          {/* Desktop Links */}
           <ul className={`cn-nav-links ${isMenuOpen ? 'active' : ''}`}>
             <li><Link to="/play" onClick={() => setIsMenuOpen(false)}>Play</Link></li>
             <li><Link to="/online" onClick={() => setIsMenuOpen(false)}>Online</Link></li>
@@ -24,8 +24,20 @@ const Navbar = () => {
             <li><Link to="/friends" onClick={() => setIsMenuOpen(false)}>Friends</Link></li>
           </ul>
 
-          {/* ✅ Right Side Actions */}
+          {/* Right Side Actions */}
           <div className="cn-nav-actions">
+
+            {/* ✅ Admin button — sirf admin ko dikhe */}
+            {user?.role === "admin" && (
+              <Link
+                to="/admin"
+                className="cn-admin-btn"
+                title="Admin Panel"
+              >
+                ⚙ Admin
+              </Link>
+            )}
+
             {user ? (
               <Link to="/profile" className="cn-avatar" title={user.username}>
                 {initials}
@@ -41,9 +53,9 @@ const Navbar = () => {
               </>
             )}
 
-            {/* ✅ Hamburger Icon (Sirf mobile me dikhega) */}
-            <div 
-              className={`cn-hamburger ${isMenuOpen ? 'open' : ''}`} 
+            {/* Hamburger Icon (Mobile) */}
+            <div
+              className={`cn-hamburger ${isMenuOpen ? 'open' : ''}`}
               onClick={() => setIsMenuOpen(!isMenuOpen)}
             >
               <span></span>
@@ -57,15 +69,11 @@ const Navbar = () => {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Orbitron:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap');
 
-        /* ---------- Layout wrapper (shared with Home) ---------- */
         .cn-wrap{
           width:min(1240px, calc(100% - 40px));
           margin:0 auto;
         }
 
-        /* =========================================================
-           NAV
-           ========================================================= */
         .cn-nav{
           position:sticky;
           top:0;
@@ -83,7 +91,7 @@ const Navbar = () => {
           justify-content:space-between;
           gap:20px;
           padding:14px 0;
-          position:relative; /* For mobile dropdown positioning */
+          position:relative;
         }
 
         .cn-logo{
@@ -199,9 +207,38 @@ const Navbar = () => {
             inset 0 0 12px rgba(255,255,255,0.5);
         }
 
-        /* =========================================================
-           BUTTONS (mirrors Home)
-           ========================================================= */
+        /* ✅ ADMIN BUTTON */
+        .cn-admin-btn{
+          display:inline-flex;
+          align-items:center;
+          gap:6px;
+          min-height:38px;
+          padding:0 14px;
+          border-radius:8px;
+          font-family:'Chakra Petch', system-ui, sans-serif;
+          font-size:11.5px;
+          font-weight:700;
+          letter-spacing:0.14em;
+          text-transform:uppercase;
+          text-decoration:none;
+          color:#c4b5fd;
+          background:rgba(139,92,246,0.12);
+          border:1px solid rgba(139,92,246,0.45);
+          box-shadow:0 0 14px rgba(139,92,246,0.25);
+          transition:transform .18s ease, box-shadow .22s ease, background .22s ease;
+          white-space:nowrap;
+        }
+
+        .cn-admin-btn:hover{
+          transform:translateY(-2px);
+          background:rgba(139,92,246,0.22);
+          border-color:#c4b5fd;
+          color:#fff;
+          box-shadow:
+            0 0 22px rgba(139,92,246,0.6),
+            inset 0 0 12px rgba(139,92,246,0.2);
+        }
+
         .cn-btn{
           display:inline-flex;
           align-items:center;
@@ -268,7 +305,6 @@ const Navbar = () => {
             0 0 22px rgba(0,229,255,0.35);
         }
 
-        /* Corner brackets */
         .cn-corners{ position:relative; }
         .cn-corners::before,
         .cn-corners::after{
@@ -288,71 +324,71 @@ const Navbar = () => {
           border-left:0; border-top:0;
         }
 
-        /* =========================================================
-           ✅ HAMBURGER MENU CSS
-           ========================================================= */
-        .cn-hamburger {
-          display: none;
-          flex-direction: column;
-          justify-content: space-between;
-          width: 24px;
-          height: 18px;
-          cursor: pointer;
-          z-index: 60;
+        /* HAMBURGER */
+        .cn-hamburger{
+          display:none;
+          flex-direction:column;
+          justify-content:space-between;
+          width:24px;
+          height:18px;
+          cursor:pointer;
+          z-index:60;
         }
 
-        .cn-hamburger span {
-          display: block;
-          height: 2px;
-          width: 100%;
-          background-color: #00e5ff;
-          border-radius: 2px;
-          transition: all 0.3s ease;
+        .cn-hamburger span{
+          display:block;
+          height:2px;
+          width:100%;
+          background-color:#00e5ff;
+          border-radius:2px;
+          transition:all 0.3s ease;
         }
 
-        .cn-hamburger.open span:nth-child(1) {
-          transform: translateY(8px) rotate(45deg);
+        .cn-hamburger.open span:nth-child(1){
+          transform:translateY(8px) rotate(45deg);
         }
-        .cn-hamburger.open span:nth-child(2) {
-          opacity: 0;
+        .cn-hamburger.open span:nth-child(2){
+          opacity:0;
         }
-        .cn-hamburger.open span:nth-child(3) {
-          transform: translateY(-8px) rotate(-45deg);
+        .cn-hamburger.open span:nth-child(3){
+          transform:translateY(-8px) rotate(-45deg);
         }
 
-        /* =========================================================
-           RESPONSIVE
-           ========================================================= */
         @media (max-width:820px){
-          .cn-hamburger { display: flex; }
-          
-          .cn-nav-links {
-            display: none; /* Mobile me hide */
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            background: rgba(5,5,16,0.98);
-            flex-direction: column;
-            padding: 20px 0;
-            border-bottom: 1px solid rgba(0,229,255,0.2);
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            gap: 15px;
+          .cn-hamburger{ display:flex; }
+
+          .cn-nav-links{
+            display:none;
+            position:absolute;
+            top:100%;
+            left:0;
+            right:0;
+            background:rgba(5,5,16,0.98);
+            flex-direction:column;
+            padding:20px 0;
+            border-bottom:1px solid rgba(0,229,255,0.2);
+            box-shadow:0 10px 30px rgba(0,0,0,0.5);
+            gap:15px;
           }
 
-          .cn-nav-links.active {
-            display: flex; /* Jab open ho toh dikhe */
+          .cn-nav-links.active{
+            display:flex;
           }
 
-          .cn-nav-links a {
-            font-size: 15px;
-            display: block;
-            padding: 10px 20px;
-            text-align: center;
+          .cn-nav-links a{
+            font-size:15px;
+            display:block;
+            padding:10px 20px;
+            text-align:center;
           }
-          
-          .cn-nav-links a::before {
-            display: none; /* Mobile pe arrow hatao */
+
+          .cn-nav-links a::before{
+            display:none;
+          }
+
+          .cn-admin-btn{
+            padding:0 10px;
+            font-size:10px;
           }
         }
 

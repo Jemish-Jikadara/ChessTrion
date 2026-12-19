@@ -1349,7 +1349,22 @@ const pageStyles = `
   .h-nav-inner .h-btn{ padding:0 12px; font-size:10.5px; letter-spacing:.1em; }
   .h-ticker-item{ font-size:10px; }
 }
+        /* ✅ Live Games FAB (Global Chat ke upar) */
+        .gc-fab-live {
+          bottom: 90px !important;
+          background: linear-gradient(135deg, #ff2d95, #ff6bb0) !important;
+          box-shadow:
+            0 0 24px rgba(255,45,149,.6),
+            0 0 48px rgba(255,45,149,.35),
+            inset 0 0 10px rgba(255,255,255,.4) !important;
+        }
 
+        .gc-fab-live:hover {
+          box-shadow:
+            0 0 32px rgba(255,45,149,.85),
+            0 0 60px rgba(255,45,149,.5),
+            inset 0 0 12px rgba(255,255,255,.55) !important;
+        }
 /* =========================================================
    GLOBAL CHAT (floating left-bottom)
    ========================================================= */
@@ -1971,7 +1986,14 @@ const Home = ({ currentUser }) => {
             </div>
           </div>
         </section>
-
+        {/* ✅ Live Games FAB — Global Chat ke upar */}
+        <Link
+          to="/live-games"
+          className="gc-fab gc-fab-live"
+          title="Live Games"
+        >
+          🔴
+        </Link>
         {/* ✅ GLOBAL CHAT — Floating Icon + Panel */}
         {globalChat.isOpen && (
           <div className="gc-panel">
