@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../api/axios';
+import { PieceSetPreview } from '../components/ChessBoard';
 
 const pageStyles = `
 @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Orbitron:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap');
@@ -55,6 +56,11 @@ const pageStyles = `
 .pp-wl span.l { color:#ff6bb0; }
 .pp-wl span.d { color:#7d8ba8; }
 
+.pp-piece-style { display:flex; align-items:center; gap:16px; }
+.pp-piece-style .piece-style-preview { display:flex; align-items:center; gap:8px; }
+.pp-piece-style .piece-style-preview img { width:48px; height:48px; object-fit:contain; }
+.pp-piece-style .piece-style-name { color:#e8f4ff; font-family:'Chakra Petch', sans-serif; font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+
 .pp-empty { text-align:center; padding:60px 20px; }
 .pp-empty h2 { font-family:'Orbitron', sans-serif; font-size:24px; font-weight:800; color:#ff6bb0; text-transform:uppercase; }
 .pp-empty p { color:#7d8ba8; font-size:14px; margin-top:10px; }
@@ -108,7 +114,6 @@ const PublicProfile = () => {
     if (!isoString) return 'Unknown';
     return new Date(isoString).toLocaleDateString(undefined, { year: 'numeric', month: 'short' });
   };
-
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
@@ -133,6 +138,11 @@ const PublicProfile = () => {
               </div>
               {data.bio && <p className="pp-bio">{data.bio}</p>}
             </div>
+          </div>
+
+          <div className="pp-section-title">Piece Style</div>
+          <div className="pp-card pp-piece-style">
+            <PieceSetPreview pieceTheme={data.pieceStyle} showLabel />
           </div>
 
           {/* RATINGS */}

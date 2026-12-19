@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { PieceSetPreview } from '../components/ChessBoard';
@@ -25,7 +25,6 @@ const THEMES = [
 
 const PIECE_STYLES = [
   { id: 'classic', name: 'Classic' },
-  { id: 'gothic', name: 'Gothic' },
   { id: 'imperial', name: 'Imperial' },
   { id: 'loop', name: 'Loop' },
   { id: 'mecha', name: 'Mecha' },
@@ -34,10 +33,11 @@ const PIECE_STYLES = [
   { id: 'pharaoh', name: 'Pharaoh' },
   { id: 'shogun', name: 'Shogun' },
   { id: 'spire', name: 'Spire' },
-  { id: 'backend', name: 'Backend' },
+  { id: 'gothic', name: 'Gothic' },
 ];
 
 function normalizePieceStyle(pieceStyle) {
+  if (pieceStyle === 'backend') return 'gothic';
   return PIECE_STYLES.some(({ id }) => id === pieceStyle) ? pieceStyle : 'classic';
 }
 
@@ -59,6 +59,7 @@ const COMING_SOON_COPY = {
 const Settings = () => {
   const { user, logout, checkAuth } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const preferenceKey = (name) => `chesstrion:${user?.id || user?._id || 'guest'}:${name}`;
 
   // Force fresh user data on mount — prevents stale theme/premove after navigation
@@ -66,7 +67,9 @@ const Settings = () => {
     checkAuth();
   }, []);
 
-  const [activeSection, setActiveSection] = useState('theme');
+  const [activeSection, setActiveSection] = useState(
+    searchParams.get('section') === 'pieces' ? 'pieces' : 'theme'
+  );
   const [activeTheme, setActiveTheme] = useState(localStorage.getItem(preferenceKey('boardTheme')) || user?.boardTheme || 'classic');
   const [activePieceStyle, setActivePieceStyle] = useState(
     normalizePieceStyle(localStorage.getItem(preferenceKey('pieceStyle')) || user?.pieceStyle)

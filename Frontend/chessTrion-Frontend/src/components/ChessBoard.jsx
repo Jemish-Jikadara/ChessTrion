@@ -2,46 +2,31 @@ import { useMemo } from "react";
 
 const PIECE_SET_IDS = [
   'classic', 'gothic', 'imperial', 'loop', 'mecha',
-  'mochi', 'opal', 'pharaoh', 'shogun', 'spire', 'backend',
+  'mochi', 'opal', 'pharaoh', 'shogun', 'spire',
 ];
-const PIECE_IMAGES = { backend: {} };
-const BACKEND_PIECE_FILES = import.meta.glob(
-  '../../../../Backend/chessTrion-Backend/public/images/pieces/*.png',
-  { eager: true, query: '?url', import: 'default' }
-);
-const BACKEND_PIECE_TYPES = {
-  bishop: 'B', king: 'K', knight: 'N', pawn: 'P', queen: 'Q', rook: 'R',
-};
-
-Object.entries(BACKEND_PIECE_FILES).forEach(([path, imageUrl]) => {
-  const match = path.match(/pieces\/(black|white)-(bishop|king|knight|pawn|queen|rook)\.png$/);
-  if (!match) return;
-
-  const [, color, type] = match;
-  PIECE_IMAGES.backend[`${color === 'white' ? 'w' : 'b'}${BACKEND_PIECE_TYPES[type]}`] = imageUrl;
-});
 
 function normalizePieceStyle(pieceTheme) {
+  if (pieceTheme === 'backend') return 'gothic';
   return PIECE_SET_IDS.includes(pieceTheme) ? pieceTheme : 'classic';
 }
 
 function getPieceImageUrl(pieceTheme, pieceCode) {
   const setId = normalizePieceStyle(pieceTheme);
-  if (setId === 'backend') return PIECE_IMAGES.backend[pieceCode];
-
-  const hasGothicPiece = ['wN', 'wP', 'wQ', 'wR'].includes(pieceCode);
-  const setName = setId === 'gothic' && !hasGothicPiece
-    ? 'Classic'
-    : `${setId[0].toUpperCase()}${setId.slice(1)}`;
+  const setName = `${setId[0].toUpperCase()}${setId.slice(1)}`;
   return `/Final_Pieces/${setName}/${pieceCode}.png`;
 }
 
-export function PieceSetPreview({ pieceTheme }) {
+export function PieceSetPreview({ pieceTheme, showLabel = false }) {
+  const setId = normalizePieceStyle(pieceTheme);
+
   return (
-    <span className="piece-style-preview">
-      <img src={getPieceImageUrl(pieceTheme, 'wK')} alt="" />
-      <img src={getPieceImageUrl(pieceTheme, 'bN')} alt="" />
-    </span>
+    <>
+      <span className="piece-style-preview">
+        <img src={getPieceImageUrl(setId, 'wK')} alt="" />
+        <img src={getPieceImageUrl(setId, 'bN')} alt="" />
+      </span>
+      {showLabel && <span className="piece-style-name">{setId}</span>}
+    </>
   );
 }
 

@@ -277,6 +277,14 @@ async function getMe(req, res) {
 async function showProfile(req, res) {
   try {
     const userId = req.session.user.id;
+    const gamesQuery = Game.find({
+      $or: [{ whiteUser: userId }, { blackUser: userId }]
+    })
+      .sort({ createdAt: -1 });
+
+    if (req.query.allGames !== "true") {
+      gamesQuery.limit(10);
+    }
 
     const [user, rating, statistic, friend, games] = await Promise.all([
       User.findById(userId).lean(),
@@ -290,12 +298,7 @@ async function showProfile(req, res) {
         .populate("friends", "username fullName country profileImage")
         .populate("friendRequests", "username fullName country profileImage")
         .lean(),
-      Game.find({
-        $or: [{ whiteUser: userId }, { blackUser: userId }]
-      })
-        .sort({ createdAt: -1 })
-        .limit(10)
-        .lean()
+      gamesQuery.lean()
     ]);
 
     res.json({

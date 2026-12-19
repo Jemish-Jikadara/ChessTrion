@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { PieceSetPreview } from '../components/ChessBoard';
 
 const THEMES = {
   classic: ['#f0d9b5', '#b58863'],
@@ -10,6 +11,16 @@ const THEMES = {
   ocean: ['#d6eaf8', '#2e86c1'],
   ruby: ['#f5cba7', '#b91c1c'],
   walnut: ['#e8d5b0', '#6b4226'],
+  lavender: ['#eee7ff', '#8064a2'],
+  coral: ['#ffe1d6', '#e76f51'],
+  slate: ['#dce3ea', '#526477'],
+  mint: ['#e0f2e9', '#4d8c71'],
+  sunset: ['#ffe3b3', '#d46b45'],
+  sand: ['#f6edcf', '#ae9562'],
+  cyberpunk: ['#e8d7ff', '#6d28a8'],
+  ice: ['#e5f7ff', '#62a6c4'],
+  grape: ['#eadcf5', '#76518f'],
+  rose: ['#ffe4ec', '#ba657f'],
 };
 
 const Profile = () => {
@@ -19,6 +30,9 @@ const Profile = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showAllGames, setShowAllGames] = useState(false);
+  const [allGamesLoaded, setAllGamesLoaded] = useState(false);
+  const [loadingAllGames, setLoadingAllGames] = useState(false);
+  const [gamesError, setGamesError] = useState('');
 
   useEffect(() => {
     let mounted = true;
@@ -32,6 +46,32 @@ const Profile = () => {
       .finally(() => mounted && setLoading(false));
     return () => { mounted = false; };
   }, []);
+
+  const handleToggleAllGames = async (e) => {
+    e.preventDefault();
+
+    if (showAllGames) {
+      setShowAllGames(false);
+      return;
+    }
+
+    if (!allGamesLoaded) {
+      setLoadingAllGames(true);
+      setGamesError('');
+      try {
+        const res = await api.get('/profile', { params: { allGames: true } });
+        setGames(res.data.games || []);
+        setAllGamesLoaded(true);
+      } catch {
+        setGamesError('Could not load all games. Please try again.');
+        return;
+      } finally {
+        setLoadingAllGames(false);
+      }
+    }
+
+    setShowAllGames(true);
+  };
 
   if (loading) {
     return (
@@ -74,7 +114,6 @@ const Profile = () => {
   }
 
   const t = THEMES[user.boardTheme] || THEMES.classic;
-
   return (
     <>
       <style>{`
@@ -445,18 +484,24 @@ const Profile = () => {
           text-transform: uppercase;
         }
 
-        .sec-title a {
+        .sec-title a,
+        .sec-title button {
           font-family: var(--h-font-tech);
           font-size: 11px;
           color: var(--h-cyan);
           text-decoration: none;
+          background: none;
+          border: 0;
+          padding: 0;
           font-weight: 700;
           letter-spacing: 0.18em;
           text-transform: uppercase;
+          cursor: pointer;
           transition: color .18s ease, text-shadow .18s ease;
         }
 
-        .sec-title a:hover {
+        .sec-title a:hover,
+        .sec-title button:hover {
           color: var(--h-cyan-3);
           text-shadow: 0 0 10px rgba(0,229,255,0.7);
         }
@@ -849,8 +894,33 @@ const Profile = () => {
           border-radius: 6px;
           overflow: hidden;
           margin: 12px 0;
+        }
+
+        .side-card .piece-style-preview {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          margin: 12px 0;
+        }
+
+        .side-card .piece-style-preview img {
+          width: 48px;
+          height: 48px;
+          object-fit: contain;
           border: 1px solid rgba(0,229,255,0.28);
           box-shadow: 0 0 18px rgba(0,229,255,0.18);
+        }
+
+        .side-card .piece-style-name {
+          display: block;
+          font-family: var(--h-font-tech);
+          font-size: 11px;
+          color: var(--h-muted);
+          text-align: center;
+          text-transform: uppercase;
+          letter-spacing: 0.2em;
+          margin-bottom: 12px;
         }
 
         .mb-sq { aspect-ratio: 1; }
@@ -1002,17 +1072,16 @@ const Profile = () => {
                 <span>{showAllGames ? 'All Games' : 'Recent Games'}</span>
 
                 {games.length > 5 && (
-                  <a
-                    href="#games"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setShowAllGames((prev) => !prev);
-                    }}
+                  <button
+                    type="button"
+                    onClick={handleToggleAllGames}
+                    disabled={loadingAllGames}
                   >
-                    {showAllGames ? '← Show Less' : 'Show All →'}
-                  </a>
+                    {loadingAllGames ? 'Loading...' : showAllGames ? '← Show Less' : 'Show All →'}
+                  </button>
                 )}
               </div>
+              {gamesError && <p role="alert" style={{ color: 'var(--h-pink-2)', margin: '-8px 0 12px' }}>{gamesError}</p>}
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -1122,6 +1191,21 @@ const Profile = () => {
                 textTransform: 'uppercase',
               }}>
                 Change theme →
+              </Link>
+              <div className="side-card-title" style={{ marginTop: '22px' }}>Piece Style</div>
+              <PieceSetPreview pieceTheme={user.pieceStyle} showLabel />
+              <Link to="/settings?section=pieces" style={{
+                display: 'block',
+                textAlign: 'center',
+                fontFamily: "'Chakra Petch', sans-serif",
+                fontSize: '11px',
+                color: 'var(--h-cyan)',
+                textDecoration: 'none',
+                fontWeight: 700,
+                letterSpacing: '0.18em',
+                textTransform: 'uppercase',
+              }}>
+                Change piece style →
               </Link>
             </div>
           </div>
