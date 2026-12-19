@@ -142,6 +142,12 @@ function buildGameRoom({ roomId, tc, whitePlayer, blackPlayer }) {
     moves: [],
     chat: [],//for live game chat system
 
+    // ✅ Live Games metadata
+    timeControl: tc,
+    status: "active",
+    createdAt: Date.now(),
+    spectators: new Set(),
+
     lastUpdate: Date.now(),
     timer: null,
   };
@@ -186,6 +192,34 @@ io.on("connection", (socket) => {
   activeUsersCount++;
   io.emit("activeUsersUpdate", activeUsersCount);
   socket.emit("globalChatHistory", globalChat);
+
+    // ── LIVE GAMES: get active rooms list ──
+  socket.on("getLiveGames", () => {
+    const liveGames = [];
+
+    for (const [roomId, room] of Object.entries(rooms)) {
+      // Only active games (2 players)
+      if (!room.whiteUser || !room.blackUser) continue;
+
+      liveGames.push({
+        roomId,
+        whitePlayer: room.whiteUser.username || "White",
+        blackPlayer: room.blackUser.username || "Black",
+        whiteRating: room.whiteUser.rating || 1200,
+        blackRating: room.blackUser.rating || 1200,
+        whiteTime: Math.max(0, Math.floor(room.whiteTime)),
+        blackTime: Math.max(0, Math.floor(room.blackTime)),
+        timeControl: room.timeControl || { minutes: 10, increment: 0, mode: "rapid", label: "10+0" },
+        turn: room.turn,
+        moveCount: room.moves.length,
+        status: room.status || "active",
+        spectators: room.spectators?.size || 0,
+        createdAt: room.createdAt || Date.now(),
+      });
+    }
+
+    socket.emit("liveGamesList", liveGames);
+  });
 
   // ── EXISTING: MATCHMAKING ──
   socket.on("findMatch", ({ player, timeControl }) => {
@@ -470,6 +504,12 @@ io.on("connection", (socket) => {
         delete customRooms[code];
       }
     }
+    // ✅ Remove from spectators if watching
+    for (const room of Object.values(rooms)) {
+      if (room.spectators) {
+        room.spectators.delete(socket.id);
+      }
+    }
 
     if (waitingPlayer && waitingPlayer.socketId === socket.id) {
       waitingPlayer = null;
@@ -492,6 +532,16 @@ function clearRoom(roomId) {
     clearInterval(rooms[roomId].timer);
     if (rooms[roomId].firstMoveTimer) {
       clearTimeout(rooms[roomId].firstMoveTimer);
+    }
+    // ✅ Notify spectators
+    if (rooms[roomId].spectators) {
+      for (const spectatorSocketId of rooms[roomId].spectators) {
+        const spectatorSocket = io.sockets.sockets.get(spectatorSocketId);
+        if (spectatorSocket) {
+          spectatorSocket.emit("gameEnded", { roomId });
+          spectatorSocket.leave(roomId);
+        }
+      }
     }
     delete rooms[roomId];
   }
