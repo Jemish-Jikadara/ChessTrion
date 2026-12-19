@@ -27,6 +27,7 @@ import CheckEmail from './pages/CheckEmail';
 import TermsOfService from './pages/TermsOfService';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import VerifyEmail from './pages/VerifyEmail';
+import AdminPanel from './pages/AdminPanel';
 
 function HomeWrapper() {
   const { user } = useAuth(); 
@@ -65,6 +66,7 @@ function App() {
               <Route path="settings" element={<Settings />} />
               <Route path="friends" element={<Friends />} />
               <Route path="game/:id" element={<Replay />} />
+              <Route path="admin" element={<AdminPanel />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" />} />

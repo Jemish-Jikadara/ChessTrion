@@ -18,6 +18,7 @@ const pageRoutes = require("./src/routes/pageRoutes");
 const settingsRoutes = require("./src/routes/settingsRoutes");
 const friendRoutes = require("./src/routes/friendRoutes");
 const reportRoutes = require("./src/routes/reportRoutes");
+const adminRoutes = require("./src/routes/adminRoutes");
 const { calculateElo } = require("./src/utils/rating");
 
 const app = express();
@@ -87,6 +88,7 @@ app.use("/", pageRoutes);
 app.use("/", settingsRoutes);
 app.use("/", friendRoutes);
 app.use("/", reportRoutes);
+app.use("/", adminRoutes);
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Not found" });
 });

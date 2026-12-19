@@ -228,6 +228,32 @@ if (user.isVerified === false) {
         message: "Please verify your email first. Check your inbox."
       });
     }
+        // ✅ Suspended user check
+    if (user.isSuspended) {
+      if (user.suspendedUntil && new Date(user.suspendedUntil) > new Date()) {
+        return res.status(403).json({
+          success: false,
+          isSuspended: true,
+          suspendedUntil: user.suspendedUntil,
+          message: `Your account is suspended until ${new Date(user.suspendedUntil).toLocaleDateString()}. Reason: ${user.suspendReason || "Violation of rules"}`,
+        });
+      } else if (user.suspendedUntil && new Date(user.suspendedUntil) <= new Date()) {
+        // Suspension expired — auto-unsuspend
+        user.isSuspended = false;
+        user.suspendedUntil = null;
+        user.suspendReason = "";
+        await user.save();
+      }
+    }
+
+    // ✅ Banned user check
+    if (user.isBanned) {
+      return res.status(403).json({
+        success: false,
+        isBanned: true,
+        message: `Your account has been permanently banned. Reason: ${user.banReason || "Violation of rules"}`,
+      });
+    }
     if (!user.profileSetup) {
       return req.session.save(() => {
         res.status(200).json({ success: true, needsProfileSetup: true, email });
