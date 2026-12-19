@@ -69,12 +69,8 @@ async function updateMultiplePremove(req, res) {
 async function updatePreferences(req, res) {
   try {
     const allowedPieceStyles = [
-      "classic", "neon", "gold", "ice", "ruby", "emerald",
-      "sapphire", "violet", "copper", "monochrome", "arcade",
-      "cathedral", "clover", "falcon", "metro", "onyx",
-      "pearl", "prism", "regent", "scroll", "gothic", "imperial",
-      "loop", "mecha", "mochi", "opal", "pharaoh", "shogun", "spire",
-      "backend"
+      "classic", "imperial", "loop", "mecha", "mochi",
+      "opal", "pharaoh", "shogun", "spire", "gothic", "backend"
     ];
     const updates = {};
     const { pieceStyle, moveSoundsEnabled } = req.body;

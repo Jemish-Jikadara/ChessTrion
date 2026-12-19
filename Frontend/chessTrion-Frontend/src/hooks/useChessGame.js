@@ -88,7 +88,12 @@ function buildVirtualFen(baseFen, premoves, playerColor) {
  * Local game engine hook — ports public/js/board.js + public/js/bot.js.
  * Drives a single local Chess() instance for pass-and-play and bot games.
  */
-export default function useChessGame({ onGameOver, moveSoundsEnabled = true, multiplePremove = true } = {}) {
+export default function useChessGame({
+  onGameOver,
+  moveSoundsEnabled = true,
+  multiplePremove = true,
+  persistGame = true,
+} = {}) {
   const gameRef = useRef(new Chess());
   const [fen, setFen] = useState(gameRef.current.fen());
   const [selectedSquare, setSelectedSquare] = useState(null);
@@ -147,7 +152,7 @@ export default function useChessGame({ onGameOver, moveSoundsEnabled = true, mul
 
   const finishGame = useCallback((title, message) => {
     if (timerRef.current) clearInterval(timerRef.current);
-    clearLocalGame();
+    if (persistGame) clearLocalGame();
     premovesRef.current = [];
     setPremoves([]);
     setGameStarted(false);
@@ -158,7 +163,7 @@ export default function useChessGame({ onGameOver, moveSoundsEnabled = true, mul
       onGameOver({ title, message, winner: getWinner(), history: gameRef.current.history() });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [getWinner, onGameOver]);
+  }, [getWinner, onGameOver, persistGame]);
 
   const checkGameOver = useCallback(() => {
     const g = gameRef.current;
@@ -193,19 +198,21 @@ export default function useChessGame({ onGameOver, moveSoundsEnabled = true, mul
     setSelectedSquare(null);
     setLegalMoves([]);
     refreshBoardState();
-    saveLocalGame({
-      moves: gameRef.current.history({ verbose: true }),
-      whiteTime: whiteTimeRef.current,
-      blackTime: blackTimeRef.current,
-      increment: incrementRef.current,
-      isBot: botModeRef.current,
-      bot: selectedBotRef.current,
-      playerColor: playerColorRef.current,
-      gameStarted: true
-    });
+    if (persistGame) {
+      saveLocalGame({
+        moves: gameRef.current.history({ verbose: true }),
+        whiteTime: whiteTimeRef.current,
+        blackTime: blackTimeRef.current,
+        increment: incrementRef.current,
+        isBot: botModeRef.current,
+        bot: selectedBotRef.current,
+        playerColor: playerColorRef.current,
+        gameStarted: true
+      });
+    }
     checkGameOver();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshBoardState, checkGameOver, moveSoundsEnabled]);
+  }, [refreshBoardState, checkGameOver, moveSoundsEnabled, persistGame]);
 
   useEffect(() => { afterSuccessfulMoveRef.current = afterSuccessfulMove; }, [afterSuccessfulMove]);
 
@@ -505,16 +512,18 @@ export default function useChessGame({ onGameOver, moveSoundsEnabled = true, mul
         setWhiteTime((t) => {
           const next = Math.max(0, t - 1);
           whiteTimeRef.current = next;
-          saveLocalGame({
-            moves: gameRef.current.history({ verbose: true }),
-            whiteTime: next,
-            blackTime: blackTimeRef.current,
-            increment: incrementRef.current,
-            isBot: botModeRef.current,
-            bot: selectedBotRef.current,
-            playerColor: playerColorRef.current,
-            gameStarted: true
-          });
+          if (persistGame) {
+            saveLocalGame({
+              moves: gameRef.current.history({ verbose: true }),
+              whiteTime: next,
+              blackTime: blackTimeRef.current,
+              increment: incrementRef.current,
+              isBot: botModeRef.current,
+              bot: selectedBotRef.current,
+              playerColor: playerColorRef.current,
+              gameStarted: true
+            });
+          }
           if (next <= 0) finishGame('Time Out', 'Black wins on time.');
           return next;
         });
@@ -522,23 +531,25 @@ export default function useChessGame({ onGameOver, moveSoundsEnabled = true, mul
         setBlackTime((t) => {
           const next = Math.max(0, t - 1);
           blackTimeRef.current = next;
-          saveLocalGame({
-            moves: gameRef.current.history({ verbose: true }),
-            whiteTime: whiteTimeRef.current,
-            blackTime: next,
-            increment: incrementRef.current,
-            isBot: botModeRef.current,
-            bot: selectedBotRef.current,
-            playerColor: playerColorRef.current,
-            gameStarted: true
-          });
+          if (persistGame) {
+            saveLocalGame({
+              moves: gameRef.current.history({ verbose: true }),
+              whiteTime: whiteTimeRef.current,
+              blackTime: next,
+              increment: incrementRef.current,
+              isBot: botModeRef.current,
+              bot: selectedBotRef.current,
+              playerColor: playerColorRef.current,
+              gameStarted: true
+            });
+          }
           if (next <= 0) finishGame('Time Out', 'White wins on time.');
           return next;
         });
       }
     }, 1000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checkGameOver, finishGame]);
+  }, [checkGameOver, finishGame, persistGame]);
 
   const setupGame = useCallback(({ minutes, increment, isBot, bot, playerColor }) => {
     gameRef.current.reset();

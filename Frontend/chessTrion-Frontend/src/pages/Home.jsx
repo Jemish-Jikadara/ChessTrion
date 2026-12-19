@@ -3,6 +3,7 @@ import useGlobalChat from '../hooks/useGlobalChat';
 import { Link } from 'react-router-dom';
 import { getSocket } from '../lib/socket';
 import api from '../api/axios';
+import useChessGame, { buildBots } from '../hooks/useChessGame';
 
 const pageStyles = `
 @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Orbitron:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap');
@@ -675,11 +676,47 @@ const pageStyles = `
   box-shadow:inset 0 0 8px rgba(139,92,246,.08);
 }
 .h-board-8 .sq{
+  appearance:none;
+  border:0;
+  padding:0;
   display:flex; align-items:center; justify-content:center; position:relative;
+  cursor:pointer;
+}
+.h-board-8 .sq:focus-visible{
+  outline:2px solid var(--h-cyan);
+  outline-offset:-3px;
+  z-index:2;
+}
+.h-board-8 .sq.selected{
+  box-shadow:inset 0 0 0 3px rgba(0,229,255,.9);
+}
+.h-board-8 .sq.last-move{
+  background:#665b27;
+}
+.h-board-8 .sq.legal-move::after{
+  content:'';
+  position:absolute;
+  width:18%;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:rgba(0,229,255,.75);
+  pointer-events:none;
+}
+.h-board-8 .sq.legal-capture::after{
+  content:'';
+  position:absolute;
+  inset:4px;
+  border:3px solid rgba(255,45,149,.8);
+  border-radius:50%;
+  pointer-events:none;
 }
 
 .h-board-8 .sq img{
   width:80%; height:80%; object-fit:contain;
+  position:relative;
+  z-index:1;
+  user-select:none;
+  -webkit-user-drag:none;
   filter:
     drop-shadow(0 0 6px rgba(0,229,255,.55))
     drop-shadow(0 2px 3px rgba(0,0,0,.6));
@@ -723,6 +760,44 @@ const pageStyles = `
   font-size:12px;
   font-weight:700;
   letter-spacing:.04em;
+}
+.h-board-actions{
+  display:flex;
+  justify-content:center;
+  margin-top:12px;
+}
+.h-board-action{
+  border:1px solid rgba(0,229,255,.4);
+  border-radius:4px;
+  padding:9px 16px;
+  color:var(--h-cyan);
+  background:rgba(0,229,255,.08);
+  font-family:var(--h-font-tech);
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  cursor:pointer;
+}
+.h-board-action:hover{
+  background:rgba(0,229,255,.16);
+  box-shadow:0 0 16px rgba(0,229,255,.22);
+}
+.h-board-action:disabled{
+  cursor:wait;
+  opacity:.65;
+}
+.h-promotion-options{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:12px;
+  color:var(--h-soft);
+  font-family:var(--h-font-tech);
+  font-size:11px;
+  text-transform:uppercase;
 }
 
 .h-section{
@@ -1014,13 +1089,7 @@ const pageStyles = `
 }
 
 .h-steps::before{
-  content:'';
-  position:absolute;
-  top:34px; left:14%; right:14%;
-  height:1px;
-  background:linear-gradient(90deg, transparent, var(--h-cyan), transparent);
-  opacity:.4;
-  box-shadow:0 0 8px var(--h-cyan);
+  content:none;
 }
 
 .h-step{
@@ -1568,8 +1637,6 @@ const pageStyles = `
 }
 `;
 
-const BACK_ROW = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'];
-
 const GAME_MODES = [
   { icon: '⚔', title: 'Local Duel', desc: 'Pass-and-play on one screen. Two players, one board, zero lag. Perfect for settling disputes.', link: '/play', linkText: 'Initialize', badge: null },
   { icon: '⬢', title: 'Bot Arena', desc: '32 AI opponents from 100 to 3200 rating. Test your limits against Stockfish-powered engines.', link: '/play', linkText: 'Select Bot', badge: { text: 'Popular', hot: true } },
@@ -1596,9 +1663,20 @@ const STEPS = [
   { n: '03', title: 'Dominate', desc: 'Play, replay, review. Climb the leaderboard, sharpen your game, return stronger.' },
 ];
 
+const HOME_BOT = buildBots()[11];
+const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+const PIECE_NAMES = { b: 'bishop', k: 'king', n: 'knight', p: 'pawn', q: 'queen', r: 'rook' };
+
 const Home = ({ currentUser }) => {
   const [onlineCount, setOnlineCount] = useState(1);
   const [totalUsers, setTotalUsers] = useState(0);
+  const chess = useChessGame({
+    moveSoundsEnabled: currentUser?.moveSoundsEnabled !== false,
+    multiplePremove: false,
+    persistGame: false,
+  });
+  const { setupGame: setupChessGame, startGame } = chess;
+  const startGameRef = useRef(startGame);
 
   // ✅ Global Chat
   const globalChat = useGlobalChat({ user: currentUser });
@@ -1624,6 +1702,10 @@ const Home = ({ currentUser }) => {
     }
   }, [globalChat.messages, globalChat.isOpen]);
 
+  useEffect(() => {
+    startGameRef.current = startGame;
+  }, [startGame]);
+
   const handleSendGlobalChat = () => {
     if (!globalChatInput.trim()) return;
     globalChat.sendMessage(globalChatInput);
@@ -1637,23 +1719,77 @@ const Home = ({ currentUser }) => {
     }
   };
 
+  const handleResetBoard = () => {
+    setupChessGame({
+      minutes: 10,
+      increment: 0,
+      isBot: true,
+      bot: HOME_BOT,
+      playerColor: 'w',
+    });
+    startGameRef.current();
+  };
+
+  useEffect(() => {
+    const startTimeout = window.setTimeout(() => {
+      setupChessGame({
+        minutes: 10,
+        increment: 0,
+        isBot: true,
+        bot: HOME_BOT,
+        playerColor: 'w',
+      });
+      startGameRef.current();
+    }, 0);
+
+    return () => window.clearTimeout(startTimeout);
+  }, [setupChessGame]);
+
   const boardSquares = [];
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const isLight = (row + col) % 2 === 0;
-      let piece = null;
-      if (row === 0) piece = { color: 'black', type: BACK_ROW[col] };
-      else if (row === 1) piece = { color: 'black', type: 'pawn' };
-      else if (row === 6) piece = { color: 'white', type: 'pawn' };
-      else if (row === 7) piece = { color: 'white', type: BACK_ROW[col] };
-      const isAnimatedKnight = (row === 0 && col === 1) || (row === 7 && col === 6);
+      const piece = chess.board[row][col];
+      const square = `${FILES[col]}${8 - row}`;
+      const legalMove = chess.legalMoves.find((move) => move.to === square);
+      const isLastMove = chess.lastMove && (chess.lastMove.from === square || chess.lastMove.to === square);
+      const colorName = piece?.color === 'w' ? 'white' : 'black';
+      const pieceName = piece ? PIECE_NAMES[piece.type] : '';
+
       boardSquares.push(
-        <div key={`${row}-${col}`} className={`sq ${isLight ? 'lt' : 'dk'} ${isAnimatedKnight ? 'animate-knight' : ''}`}>
-          {piece && <img src={`/images/pieces/${piece.color}-${piece.type}.png`} alt={`${piece.color} ${piece.type}`} />}
-        </div>
+        <button
+          key={square}
+          type="button"
+          className={`sq ${isLight ? 'lt' : 'dk'}${chess.selectedSquare === square ? ' selected' : ''}${isLastMove ? ' last-move' : ''}${legalMove ? (legalMove.captured ? ' legal-capture' : ' legal-move') : ''}`}
+          aria-label={`${square}${piece ? ` ${colorName} ${pieceName}` : ''}`}
+          aria-pressed={chess.selectedSquare === square}
+          draggable={Boolean(piece && chess.gameStarted)}
+          onClick={() => chess.handleSquareClick(square)}
+          onDragStart={(event) => chess.handleDragStart(event, square, piece)}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => chess.handleDrop(event, square)}
+        >
+          {piece && (
+            <img
+              src={`/images/pieces/${colorName}-${pieceName}.png`}
+              alt={`${colorName} ${pieceName}`}
+              draggable="false"
+            />
+          )}
+        </button>
       );
     }
   }
+
+  const boardStatus = chess.gameOver
+    ? chess.gameOverInfo?.title || 'Game Over'
+    : !chess.gameStarted
+      ? 'Ready to Play'
+      : chess.botThinking
+        ? 'Bot Thinking...'
+        : chess.turn === 'w'
+          ? 'Your Move'
+          : 'Bot to Move';
 
   return (
     <>
@@ -1705,10 +1841,10 @@ const Home = ({ currentUser }) => {
             <div className="h-board-frame">
               <div className="h-board-top">
                 <div>
-                  <span className="h-board-tag">// Starting Position</span>
-                  <h3 className="h-board-title">System Ready</h3>
+                  <span className="h-board-tag">// You vs {HOME_BOT.name}</span>
+                  <h3 className="h-board-title">{boardStatus}</h3>
                 </div>
-                <div className="h-board-live"><span className="dot" /> Engine Idle</div>
+                <div className="h-board-live"><span className="dot" /> {chess.botThinking ? 'Thinking' : 'Engine Idle'}</div>
               </div>
 
               <div className="h-board-outer">
@@ -1719,10 +1855,35 @@ const Home = ({ currentUser }) => {
               </div>
 
               <div className="h-board-bottom">
-                <div><span>Turn</span><strong>WHITE</strong></div>
-                <div><span>Mode</span><strong>SELECT</strong></div>
-                <div><span>Engine</span><strong>STOCKFISH</strong></div>
+                <div><span>Turn</span><strong>{chess.turn === 'w' ? 'YOU' : 'BOT'}</strong></div>
+                <div><span>You</span><strong>WHITE</strong></div>
+                <div><span>Bot</span><strong>{HOME_BOT.rating}</strong></div>
               </div>
+              <div className="h-board-actions">
+                <button
+                  type="button"
+                  className="h-board-action"
+                  onClick={handleResetBoard}
+                  disabled={chess.botThinking}
+                >
+                  RESET BOARD
+                </button>
+              </div>
+              {chess.promotionPending && (
+                <div className="h-promotion-options" role="group" aria-label="Promote pawn to">
+                  <span>Promote to:</span>
+                  {['q', 'r', 'b', 'n'].map((piece) => (
+                    <button
+                      key={piece}
+                      type="button"
+                      className="h-board-action"
+                      onClick={() => chess.completePromotion(piece)}
+                    >
+                      {PIECE_NAMES[piece]}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -1777,8 +1938,8 @@ const Home = ({ currentUser }) => {
 
         <section className="h-section h-how">
           <div className="h-wrap">
-            <div className="h-section-head center">
-              <div className="h-section-label" style={{ justifyContent: 'center' }}><span className="num">03</span><span>Protocol</span></div>
+            <div className="h-section-head">
+              <div className="h-section-label"><span className="num">03</span><span>Protocol</span></div>
               <h2 className="h-h2">Three steps to <span className="accent">combat</span></h2>
             </div>
             <div className="h-steps">
