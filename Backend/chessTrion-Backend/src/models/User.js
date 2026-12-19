@@ -116,6 +116,27 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
+     // ── Moderation ────────────────────────────────
+    isSuspended: {
+      type: Boolean,
+      default: false
+    },
+    suspendedUntil: {
+      type: Date,
+      default: null
+    },
+    suspendReason: {
+      type: String,
+      default: ""
+    },
+    isBanned: {
+      type: Boolean,
+      default: false
+    },
+    banReason: {
+      type: String,
+      default: ""
+    },
   },
   { timestamps: true }
 );
