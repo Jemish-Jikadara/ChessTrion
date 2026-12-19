@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import ChessBoard from "../components/ChessBoard";
 import useOnlineGame from "../hooks/useOnlineGame";
+import api from "../api/axios";
 
 const OnlinePlay = () => {
   const { user } = useAuth();
@@ -15,13 +16,20 @@ const OnlinePlay = () => {
       ? user?.moveSoundsEnabled !== false
       : savedSoundPreference === 'true',
   });
-  
+
   const currentTheme = localStorage.getItem(preferenceKey('boardTheme')) || user?.boardTheme || 'classic';
   const [showResignOverlay, setShowResignOverlay] = useState(false);
   const [showGameOver, setShowGameOver] = useState(false);
-    const [showChat, setShowChat] = useState(false);
+  const [showChat, setShowChat] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const chatEndRef = useRef(null);
+
+  // ✅ Report states
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportReason, setReportReason] = useState("cheating");
+  const [reportDescription, setReportDescription] = useState("");
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [reportMessage, setReportMessage] = useState("");
 
   useEffect(() => {
     if (online.invalid) {
@@ -32,7 +40,7 @@ const OnlinePlay = () => {
   useEffect(() => {
     setShowGameOver(online.gameOver);
   }, [online.gameOver]);
-   
+
   useEffect(() => {
     if (chatEndRef.current) {
       chatEndRef.current.scrollIntoView({ behavior: "smooth" });
@@ -61,7 +69,55 @@ const OnlinePlay = () => {
       e.preventDefault();
       handleSendChat();
     }
-  };  const handleCloseGameOver = () => setShowGameOver(false);
+  };
+
+  const handleCloseGameOver = () => setShowGameOver(false);
+
+  // ✅ Report handlers
+  const handleOpenReport = () => {
+    setShowReportModal(true);
+    setReportReason("cheating");
+    setReportDescription("");
+    setReportMessage("");
+  };
+
+  const handleCloseReport = () => {
+    setShowReportModal(false);
+    setReportMessage("");
+  };
+
+  const handleSubmitReport = async () => {
+    if (!online.opponent?.username) {
+      setReportMessage("Opponent not found.");
+      return;
+    }
+
+    setReportSubmitting(true);
+    setReportMessage("");
+
+    try {
+      const res = await api.post("/api/reports", {
+        reportedUsername: online.opponent.username,
+        gameId: online.roomId || null,
+        reason: reportReason,
+        description: reportDescription.trim(),
+      });
+
+      if (res.data.success) {
+        setReportMessage("✅ Report submitted. Admin will review it.");
+        setTimeout(() => {
+          setShowReportModal(false);
+          setReportMessage("");
+        }, 1800);
+      } else {
+        setReportMessage(res.data.message || "Failed to submit report.");
+      }
+    } catch (err) {
+      setReportMessage(err?.response?.data?.message || "Failed to submit report.");
+    } finally {
+      setReportSubmitting(false);
+    }
+  };
 
   if (online.invalid) return null;
 
@@ -96,7 +152,6 @@ const OnlinePlay = () => {
           overflow-x:hidden;
         }
 
-        /* Animated grid backdrop */
         .og-page::before{
           content:'';
           position:fixed;
@@ -150,10 +205,6 @@ const OnlinePlay = () => {
           position:relative;
         }
 
-
-        /* =========================================================
-           PLAYER STRIPS
-           ========================================================= */
         .og-player-strip {
           display:flex;
           align-items:center;
@@ -255,9 +306,6 @@ const OnlinePlay = () => {
           text-shadow:0 0 16px rgba(255,45,149,.8);
         }
 
-        /* =========================================================
-           BOARD
-           ========================================================= */
         .og-board-wrap {
           width:100%;
           border-radius:8px;
@@ -266,9 +314,6 @@ const OnlinePlay = () => {
           box-shadow:0 0 40px rgba(0,229,255,.28);
         }
 
-        /* =========================================================
-           STATUS BAR
-           ========================================================= */
         .og-status-bar {
           display:flex;
           align-items:center;
@@ -315,9 +360,6 @@ const OnlinePlay = () => {
           box-shadow:inset 0 0 10px rgba(139,92,246,.15);
         }
 
-        /* =========================================================
-           SIDE PANEL
-           ========================================================= */
         .og-side-panel {
           display:flex;
           flex-direction:column;
@@ -347,9 +389,7 @@ const OnlinePlay = () => {
           font-weight:700;
           text-shadow:0 0 10px rgba(0,229,255,.5);
         }
-        /* =========================================================
-           LIVE CHAT
-           ========================================================= */
+
         .og-chat-panel {
           position:fixed;
           bottom:90px;
@@ -525,9 +565,7 @@ const OnlinePlay = () => {
             max-width:340px;
           }
         }
-        /* =========================================================
-           ACTION BUTTONS
-           ========================================================= */
+
         .og-actions {
           display:flex;
           flex-direction:column;
@@ -621,9 +659,28 @@ const OnlinePlay = () => {
             0 0 18px rgba(182,255,60,.4);
         }
 
-        /* =========================================================
-           MOVE HISTORY
-           ========================================================= */
+        /* ✅ Report button */
+        .og-btn-report {
+          background:rgba(255,45,149,.08);
+          border-color:rgba(255,45,149,.45);
+          color:#ff6bb0;
+          box-shadow:inset 0 0 10px rgba(255,45,149,.1);
+        }
+
+        .og-btn-report:hover:not(:disabled) {
+          background:rgba(255,45,149,.18);
+          border-color:rgba(255,45,149,.85);
+          color:#ff9ecb;
+          box-shadow:
+            inset 0 0 16px rgba(255,45,149,.2),
+            0 0 18px rgba(255,45,149,.5);
+        }
+
+        .og-btn-report:disabled {
+          opacity:0.4;
+          cursor:not-allowed;
+        }
+
         .og-moves-label {
           font-family:'Chakra Petch', system-ui, sans-serif;
           font-size:10.5px;
@@ -679,9 +736,6 @@ const OnlinePlay = () => {
           margin-left:6px;
         }
 
-        /* =========================================================
-           DRAW OFFER BANNER
-           ========================================================= */
         .og-draw-banner {
           background:rgba(0,229,255,.08);
           border:1px solid rgba(0,229,255,.4);
@@ -754,9 +808,6 @@ const OnlinePlay = () => {
           background:rgba(0,229,255,.08);
         }
 
-        /* =========================================================
-           RESIGN CONFIRM OVERLAY
-           ========================================================= */
         .og-confirm-overlay {
           position:fixed;
           inset:0;
@@ -867,9 +918,6 @@ const OnlinePlay = () => {
           background:rgba(0,229,255,.08);
         }
 
-        /* =========================================================
-           GAME OVER OVERLAY
-           ========================================================= */
         .og-gameover-overlay {
           position:fixed;
           inset:0;
@@ -1010,9 +1058,6 @@ const OnlinePlay = () => {
             0 0 20px rgba(0,229,255,.4);
         }
 
-        /* =========================================================
-           RESPONSIVE
-           ========================================================= */
         @media (max-width:760px) {
           .og-layout {
             grid-template-columns:1fr;
@@ -1055,7 +1100,6 @@ const OnlinePlay = () => {
           <div className="og-layout">
             {/* LEFT: BOARD PANEL */}
             <div className="og-board-panel">
-              {/* Opponent strip (top) */}
               <div
                 className={`og-player-strip ${!isMyTurn && !online.gameOver ? "active-turn" : ""}`}
                 id="ogOpponentStrip"
@@ -1080,7 +1124,6 @@ const OnlinePlay = () => {
                 </div>
               </div>
 
-              {/* Status bar */}
               <div className="og-status-bar">
                 <span className="og-turn-label" id="ogTurnLabel">
                   {online.turn === "w" ? "White to move" : "Black to move"}
@@ -1093,7 +1136,6 @@ const OnlinePlay = () => {
                 </span>
               </div>
 
-              {/* Board */}
               <div className="og-board-wrap">
                 <ChessBoard
                   board={online.board}
@@ -1113,7 +1155,6 @@ const OnlinePlay = () => {
                 />
               </div>
 
-              {/* My strip (bottom) */}
               <div
                 className={`og-player-strip ${isMyTurn && !online.gameOver ? "active-turn" : ""} ${myTime <= 10 && myTime > 0 ? "low-time" : ""}`}
                 id="ogMyStrip"
@@ -1142,7 +1183,6 @@ const OnlinePlay = () => {
 
             {/* RIGHT: SIDE PANEL */}
             <div className="og-side-panel">
-              {/* Draw offer banner */}
               {online.drawOffered && (
                 <div className="og-draw-banner" id="ogDrawBanner">
                   <p>Opponent offered a draw!</p>
@@ -1165,7 +1205,6 @@ const OnlinePlay = () => {
                 </div>
               )}
 
-              {/* Action buttons */}
               <div className="og-side-card">
                 <div className="og-side-card-label">Actions</div>
                 <div className="og-actions">
@@ -1195,7 +1234,7 @@ const OnlinePlay = () => {
                       ◆ Abort Game
                     </button>
                   )}
-                                  <button
+                  <button
                     className="og-btn og-btn-chat"
                     id="ogChatBtn"
                     onClick={handleChat}
@@ -1203,10 +1242,17 @@ const OnlinePlay = () => {
                   >
                     ◆ {showChat ? 'Hide Chat' : 'Live Chat'}
                   </button>
+                  <button
+                    className="og-btn og-btn-report"
+                    id="ogReportBtn"
+                    onClick={handleOpenReport}
+                    disabled={online.gameOver}
+                  >
+                    ⚑ Report Player
+                  </button>
                 </div>
               </div>
 
-              {/* Move history */}
               <div className="og-side-card" style={{ flex: 1 }}>
                 <div className="og-moves-label">Move History</div>
                 <div className="og-move-list" id="onlineMoveHistory">
@@ -1237,6 +1283,7 @@ const OnlinePlay = () => {
             </div>
           </div>
         </main>
+
         {/* Pawn Promotion Modal */}
         {online.promotionPending && (
           <div
@@ -1365,6 +1412,7 @@ const OnlinePlay = () => {
             </div>
           </div>
         )}
+
         {/* Resign confirm popup */}
         {showResignOverlay && (
           <div className="og-confirm-overlay" id="ogResignOverlay">
@@ -1420,9 +1468,8 @@ const OnlinePlay = () => {
             </div>
           </div>
         )}
-        {/* Live Chat Panel */}
-        {console.log("Chat messages:", online.chatMessages)}
 
+        {/* Live Chat Panel */}
         {showChat && !online.gameOver && (
           <div className="og-chat-panel">
             <div className="og-chat-head">
@@ -1472,6 +1519,206 @@ const OnlinePlay = () => {
             </div>
           </div>
         )}
+
+        {/* ✅ Report Player Modal */}
+        {showReportModal && (
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(5,5,16,0.9)",
+              backdropFilter: "blur(10px)",
+              display: "grid",
+              placeItems: "center",
+              zIndex: 200,
+            }}
+          >
+            <div
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(255,45,149,.08), rgba(139,92,246,.04)), #08081a",
+                border: "2px solid #ff2d95",
+                borderRadius: "8px",
+                padding: "32px 28px",
+                textAlign: "center",
+                boxShadow: "0 0 70px rgba(255,45,149,.4)",
+                maxWidth: "440px",
+                width: "90%",
+              }}
+            >
+              <div
+                style={{
+                  fontFamily: "Chakra Petch, sans-serif",
+                  fontSize: "11px",
+                  letterSpacing: ".24em",
+                  color: "#ff6bb0",
+                  textTransform: "uppercase",
+                  marginBottom: "16px",
+                  fontWeight: 700,
+                }}
+              >
+                [ Report Player ]
+              </div>
+
+              <h2
+                style={{
+                  fontFamily: "Orbitron, sans-serif",
+                  fontSize: "20px",
+                  color: "#fff",
+                  marginBottom: "12px",
+                  textTransform: "uppercase",
+                }}
+              >
+                Report {online.opponent?.username || "Opponent"}
+              </h2>
+
+              <p
+                style={{
+                  fontFamily: "Chakra Petch, sans-serif",
+                  fontSize: "12px",
+                  color: "#b8c6dd",
+                  marginBottom: "20px",
+                  lineHeight: 1.6,
+                }}
+              >
+                Help us keep ChessTrion fair. Your report is anonymous.
+              </p>
+
+              <div style={{ textAlign: "left", marginBottom: "16px" }}>
+                <label
+                  style={{
+                    fontFamily: "Chakra Petch, sans-serif",
+                    fontSize: "10.5px",
+                    color: "#00e5ff",
+                    textTransform: "uppercase",
+                    letterSpacing: ".14em",
+                    fontWeight: 700,
+                    display: "block",
+                    marginBottom: "8px",
+                  }}
+                >
+                  Reason
+                </label>
+                <select
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "10px 12px",
+                    background: "rgba(0,229,255,.04)",
+                    border: "1px solid rgba(0,229,255,.3)",
+                    borderRadius: "4px",
+                    color: "#6293c4",
+                    fontSize: "13px",
+                    outline: "none",
+                    fontFamily: "Inter, sans-serif",
+                  }}
+                >
+                  <option value="cheating">Cheating (engine use)</option>
+                  <option value="abuse">Abusive behavior</option>
+                  <option value="stalling">Stalling / time abuse</option>
+                  <option value="disconnect_abuse">Disconnect abuse</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+
+              <div style={{ textAlign: "left", marginBottom: "16px" }}>
+                <label
+                  style={{
+                    fontFamily: "Chakra Petch, sans-serif",
+                    fontSize: "10.5px",
+                    color: "#00e5ff",
+                    textTransform: "uppercase",
+                    letterSpacing: ".14em",
+                    fontWeight: 700,
+                    display: "block",
+                    marginBottom: "8px",
+                  }}
+                >
+                  Description (optional)
+                </label>
+                <textarea
+                  value={reportDescription}
+                  onChange={(e) => setReportDescription(e.target.value)}
+                  maxLength={500}
+                  rows={3}
+                  placeholder="What happened?"
+                  style={{
+                    width: "100%",
+                    padding: "10px 12px",
+                    background: "rgba(0,229,255,.04)",
+                    border: "1px solid rgba(0,229,255,.3)",
+                    borderRadius: "4px",
+                    color: "#fff",
+                    fontSize: "13px",
+                    outline: "none",
+                    fontFamily: "Inter, sans-serif",
+                    resize: "none",
+                  }}
+                />
+              </div>
+
+              {reportMessage && (
+                <p
+                  style={{
+                    color: reportMessage.startsWith("✅") ? "#b6ff3c" : "#ff6bb0",
+                    fontSize: "12px",
+                    marginBottom: "14px",
+                    fontFamily: "Chakra Petch, sans-serif",
+                  }}
+                >
+                  {reportMessage}
+                </p>
+              )}
+
+              <div style={{ display: "flex", gap: "10px" }}>
+                <button
+                  type="button"
+                  onClick={handleCloseReport}
+                  disabled={reportSubmitting}
+                  style={{
+                    flex: 1,
+                    minHeight: "44px",
+                    background: "transparent",
+                    border: "1px solid rgba(0,229,255,.3)",
+                    borderRadius: "4px",
+                    color: "#7d8ba8",
+                    cursor: "pointer",
+                    fontSize: "12px",
+                    letterSpacing: ".14em",
+                    textTransform: "uppercase",
+                    fontFamily: "Chakra Petch, sans-serif",
+                    fontWeight: 700,
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSubmitReport}
+                  disabled={reportSubmitting}
+                  style={{
+                    flex: 1,
+                    minHeight: "44px",
+                    background: "linear-gradient(90deg, #ff2d95, #ff6bb0)",
+                    border: "none",
+                    borderRadius: "4px",
+                    color: "#fff",
+                    cursor: "pointer",
+                    fontSize: "12px",
+                    letterSpacing: ".14em",
+                    textTransform: "uppercase",
+                    fontFamily: "Chakra Petch, sans-serif",
+                    fontWeight: 800,
+                  }}
+                >
+                  {reportSubmitting ? "Submitting..." : "Submit Report"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Hidden spans for JS compatibility */}
         <span id="playerColorLabel" style={{ display: "none" }}></span>
         <span id="onlineTurnLabel" style={{ display: "none" }}></span>
