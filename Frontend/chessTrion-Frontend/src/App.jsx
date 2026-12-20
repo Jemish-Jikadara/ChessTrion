@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
 import PrivateRoute from './components/PrivateRoute';
 import { Analytics } from "@vercel/analytics/react";
+import ChallengePopup from './components/ChallengePopup';
 
 // Pages
 import Home from './pages/Home';
@@ -31,7 +32,7 @@ import AdminPanel from './pages/AdminPanel';
 import LiveGames from './pages/LiveGames';
 
 function HomeWrapper() {
-  const { user } = useAuth(); 
+  const { user } = useAuth();
   return <Home currentUser={user} />;
 }
 
@@ -40,7 +41,6 @@ function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          {/* Layout ke andar saari routes */}
           <Route element={<Layout />}>
             <Route path="/" element={<HomeWrapper />} />
             <Route path="login" element={<Login />} />
@@ -56,7 +56,6 @@ function App() {
             <Route path="terms-of-service" element={<TermsOfService />} />
             <Route path="privacy-policy" element={<PrivacyPolicy />} />
 
-            {/* Protected Routes — PrivateRoute ke andar */}
             <Route element={<PrivateRoute />}>
               <Route path="play" element={<Play />} />
               <Route path="online" element={<Online />} />
@@ -74,6 +73,9 @@ function App() {
             <Route path="*" element={<Navigate to="/" />} />
           </Route>
         </Routes>
+
+        {/* Global challenge popup — visible on any page when a challenge arrives */}
+        <ChallengePopup />
       </BrowserRouter>
       <Analytics />
     </AuthProvider>

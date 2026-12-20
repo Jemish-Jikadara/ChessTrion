@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import api from '../api/axios';
+import { getSocket } from '../lib/socket';
 
 const AuthContext = createContext();
 
@@ -11,6 +12,29 @@ export function AuthProvider({ children }) {
     checkAuth();
   }, []);
 
+  // Register with socket whenever the user is logged in
+  useEffect(() => {
+    if (!user) return;
+
+    const socket = getSocket();
+    const register = () => {
+      socket.emit('registerUser', {
+        userId: user.id || user._id,
+        username: user.username,
+      });
+    };
+
+    if (socket.connected) {
+      register();
+    } else {
+      socket.on('connect', register);
+    }
+
+    return () => {
+      socket.off('connect', register);
+    };
+  }, [user]);
+
   const checkAuth = async () => {
     try {
       const res = await api.get('/api/me');
@@ -21,24 +45,27 @@ export function AuthProvider({ children }) {
       setLoading(false);
     }
   };
-const login = async (email, password) => {
-  const res = await api.post('/login', { email, password });
-  if (res.data.token) localStorage.setItem('authToken', res.data.token);
-  if (res.data.user) setUser(res.data.user);
-  return res.data;
-};
+
+  const login = async (email, password) => {
+    const res = await api.post('/login', { email, password });
+    if (res.data.token) localStorage.setItem('authToken', res.data.token);
+    if (res.data.user) setUser(res.data.user);
+    return res.data;
+  };
 
   const register = async (payload) => {
     const res = await api.post('/register', payload);
     return res.data;
-  };const setupProfile = async (formData) => {
-  const res = await api.post('/setup-profile', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-  if (res.data.token) localStorage.setItem('authToken', res.data.token);
-  if (res.data.user) setUser(res.data.user);
-  return res.data;
-};
+  };
+
+  const setupProfile = async (formData) => {
+    const res = await api.post('/setup-profile', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    if (res.data.token) localStorage.setItem('authToken', res.data.token);
+    if (res.data.user) setUser(res.data.user);
+    return res.data;
+  };
 
   const updateProfile = async (formData) => {
     const res = await api.post('/profile/edit', formData, {
@@ -47,17 +74,25 @@ const login = async (email, password) => {
     if (res.data.user) setUser(res.data.user);
     return res.data;
   };
-const logout = async () => {
-  localStorage.removeItem('authToken');
 
-  try {
-    await api.post('/logout');
-  } catch (err) {
-    console.log("logout error:", err);
-  }
+  const logout = async () => {
+    localStorage.removeItem('authToken');
 
-  setUser(null);
-};
+    // Unregister from socket before clearing user
+    if (user) {
+      const socket = getSocket();
+      socket.emit('unregisterUser', { userId: user.id || user._id });
+    }
+
+    try {
+      await api.post('/logout');
+    } catch (err) {
+      console.log('logout error:', err);
+    }
+
+    setUser(null);
+  };
+
   return (
     <AuthContext.Provider value={{ user, login, register, setupProfile, updateProfile, logout, loading, checkAuth }}>
       {children}

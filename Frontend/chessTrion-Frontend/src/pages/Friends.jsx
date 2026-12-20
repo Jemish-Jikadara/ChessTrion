@@ -1,30 +1,81 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import api from '../api/axios';
+import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { getSocket } from "../lib/socket";
+import api from "../api/axios";
 
 const Friends = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const socketRef = useRef(null);
 
-  // Local state
   const [friends, setFriends] = useState([]);
   const [friendRequests, setFriendRequests] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [sentRequests, setSentRequests] = useState(new Set());
   const [loading, setLoading] = useState(true);
 
-  // Load current friends + pending requests on mount
+  // Challenge state
+  const [challengeTarget, setChallengeTarget] = useState(null);
+  const [challengeStep, setChallengeStep] = useState("idle"); // 'idle' | 'pick-time' | 'waiting' | 'result'
+  const [selectedTimeControl, setSelectedTimeControl] = useState(null);
+  const [selectedBtn, setSelectedBtn] = useState(null);
+  const [challengeMessage, setChallengeMessage] = useState(null);
+  const [challengeCountdown, setChallengeCountdown] = useState(60);
+  const challengeTimerRef = useRef(null);
+
+  const timeControls = [
+    {
+      id: "bullet",
+      icon: "⚡",
+      name: "Bullet",
+      time: "1-2 min",
+      options: [
+        { minutes: 1, increment: 0, mode: "bullet", label: "1+0" },
+        { minutes: 1, increment: 1, mode: "bullet", label: "1+1" },
+        { minutes: 2, increment: 1, mode: "bullet", label: "2+1" },
+      ],
+    },
+    {
+      id: "blitz",
+      icon: "🔥",
+      name: "Blitz",
+      time: "3-5 min",
+      options: [
+        { minutes: 3, increment: 0, mode: "blitz", label: "3+0" },
+        { minutes: 3, increment: 2, mode: "blitz", label: "3+2" },
+        { minutes: 5, increment: 0, mode: "blitz", label: "5+0" },
+      ],
+    },
+    {
+      id: "rapid",
+      icon: "⏱",
+      name: "Rapid",
+      time: "10-15 min",
+      options: [
+        { minutes: 10, increment: 0, mode: "rapid", label: "10+0" },
+        { minutes: 10, increment: 5, mode: "rapid", label: "10+5" },
+        { minutes: 15, increment: 10, mode: "rapid", label: "15+10" },
+      ],
+    },
+  ];
+
+  // Load friends + requests on mount
   useEffect(() => {
     let mounted = true;
-    api.get('/friends')
+    api
+      .get("/friends")
       .then((res) => {
         if (!mounted) return;
         setFriends(res.data.user?.friends || []);
         setFriendRequests(res.data.user?.friendRequests || []);
       })
-      .catch((err) => console.error('Failed to load friends:', err))
+      .catch((err) => console.error("Failed to load friends:", err))
       .finally(() => mounted && setLoading(false));
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   // Debounce search
@@ -33,92 +84,199 @@ const Friends = () => {
       setSearchResults([]);
       return;
     }
-
     const timeout = setTimeout(async () => {
       try {
-        const res = await api.get(`/api/users/search?q=${encodeURIComponent(searchQuery)}`);
+        const res = await api.get(
+          `/api/users/search?q=${encodeURIComponent(searchQuery)}`,
+        );
         setSearchResults(res.data.users || []);
       } catch (err) {
-        console.error('Search error:', err);
+        console.error("Search error:", err);
       }
     }, 300);
-
     return () => clearTimeout(timeout);
   }, [searchQuery]);
 
-  // Send friend request
+  // Socket listeners for challenge events
+  useEffect(() => {
+    if (!user) return;
+    const socket = getSocket();
+    socketRef.current = socket;
+
+    const onChallengeSent = ({ expiresAt }) => {
+      setChallengeStep("waiting");
+      const sec = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+      setChallengeCountdown(sec);
+      challengeTimerRef.current = setInterval(() => {
+        setChallengeCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
+      }, 1000);
+    };
+
+    const onChallengeDeclined = () => {
+      clearInterval(challengeTimerRef.current);
+      setChallengeStep("result");
+      setChallengeMessage({ type: "declined", text: "Challenge declined." });
+    };
+
+    const onChallengeExpired = () => {
+      clearInterval(challengeTimerRef.current);
+      setChallengeStep("result");
+      setChallengeMessage({
+        type: "expired",
+        text: "Challenge expired — no response.",
+      });
+    };
+
+    const onChallengeError = ({ message }) => {
+      clearInterval(challengeTimerRef.current);
+      setChallengeStep("result");
+      setChallengeMessage({
+        type: "error",
+        text: message || "Something went wrong.",
+      });
+    };
+
+    // matchFound is handled by ChallengePopup for navigation.
+    // Just clear our local timer here so the interval stops promptly.
+    // Challenger side — target accepted, navigate to /online/play
+    const onMatchFound = ({ roomId, color, opponent, timeControl }) => {
+      sessionStorage.setItem("onlineRoomId", roomId);
+      sessionStorage.setItem("onlineColor", color);
+      sessionStorage.setItem("onlineOpponent", JSON.stringify(opponent));
+      sessionStorage.setItem("onlineTimeControl", JSON.stringify(timeControl));
+      sessionStorage.removeItem("onlineMoves");
+      sessionStorage.removeItem("onlineWhiteTime");
+      sessionStorage.removeItem("onlineBlackTime");
+      clearInterval(challengeTimerRef.current);
+      navigate("/online/play");
+    };
+
+    socket.on("challengeSent", onChallengeSent);
+    socket.on("challengeDeclined", onChallengeDeclined);
+    socket.on("challengeExpired", onChallengeExpired);
+    socket.on("challengeError", onChallengeError);
+    socket.on("matchFound", onMatchFound);
+
+    return () => {
+      socket.off("challengeSent", onChallengeSent);
+      socket.off("challengeDeclined", onChallengeDeclined);
+      socket.off("challengeExpired", onChallengeExpired);
+      socket.off("challengeError", onChallengeError);
+      socket.off("matchFound", onMatchFound);
+    };
+  }, [user]);
+
   const sendRequest = async (id) => {
     try {
-      const res = await api.post('/api/friends/request', { userId: id });
+      const res = await api.post("/api/friends/request", { userId: id });
       if (res.data.success) {
-        setSentRequests(prev => new Set(prev).add(id));
+        setSentRequests((prev) => new Set(prev).add(id));
       }
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Accept request
   const acceptRequest = async (id) => {
     try {
-      const res = await api.post('/api/friends/accept', { userId: id });
+      const res = await api.post("/api/friends/accept", { userId: id });
       if (res.data.success) {
-        const acceptedReq = friendRequests.find(r => r._id === id);
-        setFriendRequests(prev => prev.filter(r => r._id !== id));
-        if (acceptedReq) setFriends(prev => [...prev, acceptedReq]);
+        const acceptedReq = friendRequests.find((r) => r._id === id);
+        setFriendRequests((prev) => prev.filter((r) => r._id !== id));
+        if (acceptedReq) setFriends((prev) => [...prev, acceptedReq]);
       }
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Decline request
   const declineRequest = async (id) => {
     try {
-      const res = await api.post('/api/friends/decline', { userId: id });
+      const res = await api.post("/api/friends/decline", { userId: id });
       if (res.data.success) {
-        setFriendRequests(prev => prev.filter(r => r._id !== id));
+        setFriendRequests((prev) => prev.filter((r) => r._id !== id));
       }
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Remove friend
   const removeFriend = async (id) => {
-    if (!window.confirm('Remove this friend?')) return;
+    if (!window.confirm("Remove this friend?")) return;
     try {
-      const res = await api.post('/api/friends/remove', { userId: id });
+      const res = await api.post("/api/friends/remove", { userId: id });
       if (res.data.success) {
-        setFriends(prev => prev.filter(f => f._id !== id));
+        setFriends((prev) => prev.filter((f) => f._id !== id));
       }
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Avatar helper
-  const getAvatar = (person, size = 'mini') => {
-    const isLarge = size === 'large';
+  const getAvatar = (person, size = "mini") => {
+    const isLarge = size === "large";
     if (person?.profileImage) {
       return (
         <img
           src={person.profileImage}
           alt={person.username}
-          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
         />
       );
     }
     return (
-      <span style={{
-        fontSize: isLarge ? '28px' : '16px',
-        fontWeight: 800,
-        color: '#050510',
-        fontFamily: "'Orbitron', sans-serif",
-      }}>
-        {person?.username?.charAt(0)?.toUpperCase() || '?'}
+      <span
+        style={{
+          fontSize: isLarge ? "28px" : "16px",
+          fontWeight: 800,
+          color: "#050510",
+          fontFamily: "'Orbitron', sans-serif",
+        }}
+      >
+        {person?.username?.charAt(0)?.toUpperCase() || "?"}
       </span>
     );
+  };
+
+  // ── Challenge handlers ──
+  const openChallengeModal = (targetUser) => {
+    setChallengeTarget(targetUser);
+    setChallengeStep("pick-time");
+    setSelectedTimeControl(null);
+    setSelectedBtn(null);
+    setChallengeMessage(null);
+    setChallengeCountdown(60);
+  };
+
+  const closeChallengeModal = () => {
+    if (challengeStep === "waiting" && socketRef.current) {
+      socketRef.current.emit("cancelChallenge", {});
+    }
+    clearInterval(challengeTimerRef.current);
+    setChallengeTarget(null);
+    setChallengeStep("idle");
+    setChallengeMessage(null);
+    setSelectedTimeControl(null);
+    setSelectedBtn(null);
+  };
+
+  const handleSelectTimeControl = (control, option, btnId) => {
+    setSelectedTimeControl({
+      minutes: option.minutes,
+      increment: option.increment,
+      mode: option.mode,
+      label: option.label,
+    });
+    setSelectedBtn(btnId);
+  };
+
+  const handleSendChallenge = () => {
+    if (!selectedTimeControl || !challengeTarget || !user) return;
+    socketRef.current?.emit("sendChallenge", {
+      fromUser: { id: user.id || user._id, username: user.username },
+      toUser: { id: challengeTarget._id, username: challengeTarget.username },
+      timeControl: selectedTimeControl,
+    });
   };
 
   return (
@@ -156,7 +314,6 @@ const Friends = () => {
           overflow-x:hidden;
         }
 
-        /* Animated grid backdrop */
         .friends-page::before{
           content:'';
           position:fixed;
@@ -191,9 +348,6 @@ const Friends = () => {
 
         .friends-page > *{ position:relative; z-index:1; }
 
-        /* =========================================================
-           HERO
-           ========================================================= */
         .friends-hero {
           padding:48px 0 28px;
           border-bottom:1px solid var(--h-line);
@@ -262,10 +416,7 @@ const Friends = () => {
           font-size:14px;
         }
 
-        .stats-pills {
-          display:flex;
-          gap:12px;
-        }
+        .stats-pills { display:flex; gap:12px; }
 
         .stat-pill {
           background:rgba(0,229,255,0.04);
@@ -304,9 +455,6 @@ const Friends = () => {
           font-weight:700;
         }
 
-        /* =========================================================
-           DASHBOARD GRID
-           ========================================================= */
         .dashboard-grid {
           max-width:1240px;
           margin:32px auto;
@@ -368,7 +516,6 @@ const Friends = () => {
             0 0 12px rgba(0,229,255,.7);
         }
 
-        /* Search input */
         .friend-search-input {
           width:100%;
           padding:13px 16px;
@@ -392,11 +539,8 @@ const Friends = () => {
             inset 0 0 10px rgba(0,229,255,.06);
         }
 
-        .friend-search-input::placeholder {
-          color:#5a6684;
-        }
+        .friend-search-input::placeholder { color:#5a6684; }
 
-        /* User rows */
         .user-row {
           display:flex;
           align-items:center;
@@ -443,10 +587,7 @@ const Friends = () => {
           box-shadow:0 0 14px rgba(0,229,255,0.35);
         }
 
-        .user-info {
-          min-width:0;
-          flex:1;
-        }
+        .user-info { min-width:0; flex:1; }
 
         .user-info .name {
           font-family:var(--h-font-tech);
@@ -474,9 +615,6 @@ const Friends = () => {
           flex-shrink:0;
         }
 
-        /* =========================================================
-           ACTION BUTTONS
-           ========================================================= */
         .btn-action {
           padding:9px 16px;
           border-radius:4px;
@@ -507,10 +645,7 @@ const Friends = () => {
             inset 0 0 10px rgba(255,255,255,0.45);
         }
 
-        .btn-primary:disabled {
-          opacity:0.5;
-          cursor:not-allowed;
-        }
+        .btn-primary:disabled { opacity:0.5; cursor:not-allowed; }
 
         .btn-danger {
           background:rgba(255,45,149,.06);
@@ -528,7 +663,22 @@ const Friends = () => {
             0 0 18px rgba(255,45,149,.4);
         }
 
-        /* Empty state */
+        .btn-challenge {
+          background:rgba(139,92,246,.08);
+          color:#c4b5fd;
+          border:1px solid rgba(139,92,246,.35);
+          box-shadow:inset 0 0 10px rgba(139,92,246,.08);
+        }
+
+        .btn-challenge:hover:not(:disabled) {
+          background:rgba(139,92,246,.16);
+          border-color:rgba(139,92,246,.7);
+          color:#ddd6fe;
+          box-shadow:
+            inset 0 0 14px rgba(139,92,246,.15),
+            0 0 18px rgba(139,92,246,.4);
+        }
+
         .empty-state {
           text-align:center;
           padding:32px 20px;
@@ -542,62 +692,33 @@ const Friends = () => {
           background:rgba(0,229,255,0.02);
         }
 
-        /* =========================================================
-           RESPONSIVE
-           ========================================================= */
         @media (max-width:850px) {
-          .dashboard-grid {
-            grid-template-columns:1fr;
-          }
+          .dashboard-grid { grid-template-columns:1fr; }
           .hero-inner {
             flex-direction:column;
             align-items:flex-start;
             gap:22px;
           }
-          .stats-pills {
-            width:100%;
-          }
-          .stat-pill {
-            flex:1;
-          }
+          .stats-pills { width:100%; }
+          .stat-pill { flex:1; }
         }
 
         @media (max-width:560px) {
-          .friends-hero {
-            padding:36px 0 24px;
-          }
-          .hero-inner {
-            padding:0 16px;
-          }
-          .dashboard-grid {
-            padding:0 16px;
-            gap:18px;
-          }
-          .dash-card {
-            padding:18px;
-          }
-          .friends-avatar {
-            width:64px;
-            height:64px;
-          }
-          .user-row {
-            flex-wrap:wrap;
-          }
-          .btn-action {
-            padding:8px 12px;
-            font-size:10px;
-          }
+          .friends-hero { padding:36px 0 24px; }
+          .hero-inner { padding:0 16px; }
+          .dashboard-grid { padding:0 16px; gap:18px; }
+          .dash-card { padding:18px; }
+          .friends-avatar { width:64px; height:64px; }
+          .user-row { flex-wrap:wrap; }
+          .btn-action { padding:8px 12px; font-size:10px; }
         }
       `}</style>
 
       <div className="friends-page">
-        {/* ====== HERO ====== */}
         <header className="friends-hero">
           <div className="hero-inner">
             <div className="hero-user">
-              <div className="friends-avatar">
-                {getAvatar(user, 'large')}
-              </div>
+              <div className="friends-avatar">{getAvatar(user, "large")}</div>
               <div className="hero-info">
                 <h1>Friends Network</h1>
                 <p>Connect, challenge, and grow your network.</p>
@@ -617,13 +738,8 @@ const Friends = () => {
           </div>
         </header>
 
-        {/* ====== DASHBOARD ====== */}
         <main className="dashboard-grid">
-
-          {/* LEFT: Search + Requests */}
           <div className="dash-left">
-
-            {/* Search */}
             <div className="dash-card">
               <div className="card-title">Find Players</div>
               <input
@@ -633,16 +749,24 @@ const Friends = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
-              <div style={{ marginTop: '14px' }}>
+              <div style={{ marginTop: "14px" }}>
                 {searchResults.length === 0 && searchQuery.length >= 2 && (
                   <div className="empty-state">No users found</div>
                 )}
-                {searchResults.map(u => (
+                {searchResults.map((u) => (
                   <div key={u._id} className="user-row">
                     <div className="user-meta">
                       <div className="mini-avatar">
                         {u.profileImage ? (
-                          <img src={u.profileImage} alt={u.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <img
+                            src={u.profileImage}
+                            alt={u.username}
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                            }}
+                          />
                         ) : (
                           u.username?.charAt(0)?.toUpperCase()
                         )}
@@ -651,23 +775,37 @@ const Friends = () => {
                         <div className="name">{u.username}</div>
                       </div>
                     </div>
-                    <button
-                      className="btn-action btn-primary"
-                      onClick={() => sendRequest(u._id)}
-                      disabled={sentRequests.has(u._id)}
-                    >
-                      {sentRequests.has(u._id) ? 'Sent' : 'Add'}
-                    </button>
+                    <div className="btn-group">
+                      <button
+                        className="btn-action btn-primary"
+                        onClick={() => sendRequest(u._id)}
+                        disabled={sentRequests.has(u._id)}
+                      >
+                        {sentRequests.has(u._id) ? "Sent" : "Add"}
+                      </button>
+                      <button
+                        className="btn-action btn-challenge"
+                        onClick={() => openChallengeModal(u)}
+                        title="Challenge to a game"
+                      >
+                        ⚔
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Pending Requests */}
             <div className="dash-card">
               <div className="card-title">
                 Pending Requests
-                <span style={{ fontSize: '11px', opacity: 0.85, fontFamily: "'Chakra Petch', sans-serif" }}>
+                <span
+                  style={{
+                    fontSize: "11px",
+                    opacity: 0.85,
+                    fontFamily: "'Chakra Petch', sans-serif",
+                  }}
+                >
                   ({friendRequests.length})
                 </span>
               </div>
@@ -675,12 +813,10 @@ const Friends = () => {
               {friendRequests.length === 0 ? (
                 <div className="empty-state">No pending invites.</div>
               ) : (
-                friendRequests.map(request => (
+                friendRequests.map((request) => (
                   <div key={request._id} className="user-row">
                     <div className="user-meta">
-                      <div className="mini-avatar">
-                        {getAvatar(request)}
-                      </div>
+                      <div className="mini-avatar">{getAvatar(request)}</div>
                       <div className="user-info">
                         <div className="name">{request.username}</div>
                         {request.fullName && (
@@ -689,32 +825,39 @@ const Friends = () => {
                       </div>
                     </div>
                     <div className="btn-group">
-                      <button className="btn-action btn-primary" onClick={() => acceptRequest(request._id)}>Accept</button>
-                      <button className="btn-action btn-danger" onClick={() => declineRequest(request._id)}>Decline</button>
+                      <button
+                        className="btn-action btn-primary"
+                        onClick={() => acceptRequest(request._id)}
+                      >
+                        Accept
+                      </button>
+                      <button
+                        className="btn-action btn-danger"
+                        onClick={() => declineRequest(request._id)}
+                      >
+                        Decline
+                      </button>
                     </div>
                   </div>
                 ))
               )}
             </div>
-
           </div>
 
-          {/* RIGHT: Friends List */}
           <div className="dash-right">
             <div className="dash-card">
               <div className="card-title">All Connections</div>
 
               {friends.length === 0 ? (
                 <div className="empty-state">
-                  You haven't added any friends yet. Search for players to build your network!
+                  You haven't added any friends yet. Search for players to build
+                  your network!
                 </div>
               ) : (
-                friends.map(friend => (
+                friends.map((friend) => (
                   <div key={friend._id} className="user-row">
                     <div className="user-meta">
-                      <div className="mini-avatar">
-                        {getAvatar(friend)}
-                      </div>
+                      <div className="mini-avatar">{getAvatar(friend)}</div>
                       <div className="user-info">
                         <div className="name">{friend.username}</div>
                         {friend.fullName && (
@@ -723,15 +866,347 @@ const Friends = () => {
                       </div>
                     </div>
                     <div className="btn-group">
-                      <button className="btn-action btn-danger" onClick={() => removeFriend(friend._id)}>Remove</button>
+                      <button
+                        className="btn-action btn-challenge"
+                        onClick={() => openChallengeModal(friend)}
+                        title="Challenge to a game"
+                      >
+                        ⚔ Challenge
+                      </button>
+                      <button
+                        className="btn-action btn-danger"
+                        onClick={() => removeFriend(friend._id)}
+                      >
+                        Remove
+                      </button>
                     </div>
                   </div>
                 ))
               )}
             </div>
           </div>
-
         </main>
+
+        {/* ── CHALLENGE MODAL ── */}
+        {challengeTarget && (
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(5,5,16,0.88)",
+              backdropFilter: "blur(10px)",
+              WebkitBackdropFilter: "blur(10px)",
+              zIndex: 400,
+              display: "grid",
+              placeItems: "center",
+            }}
+          >
+            <div
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(0,229,255,.08), rgba(139,92,246,.04)), #08081a",
+                border: "1px solid rgba(0,229,255,.4)",
+                borderRadius: "8px",
+                padding: "32px 28px",
+                maxWidth: "680px",
+                width: "94%",
+                boxShadow:
+                  "0 0 60px rgba(0,229,255,.28), 0 0 100px rgba(139,92,246,.15)",
+                position: "relative",
+              }}
+            >
+              {challengeStep === "pick-time" && (
+                <>
+                  <div
+                    style={{
+                      fontFamily: "Chakra Petch, sans-serif",
+                      fontSize: "11px",
+                      letterSpacing: "0.22em",
+                      color: "#00e5ff",
+                      textTransform: "uppercase",
+                      fontWeight: 700,
+                      marginBottom: "12px",
+                      textAlign: "center",
+                    }}
+                  >
+                    [ ⚔ Challenge ]
+                  </div>
+                  <h2
+                    style={{
+                      fontFamily: "Orbitron, sans-serif",
+                      fontSize: "22px",
+                      fontWeight: 800,
+                      color: "#fff",
+                      textTransform: "uppercase",
+                      textAlign: "center",
+                      margin: "0 0 8px",
+                    }}
+                  >
+                    Challenge {challengeTarget.username}
+                  </h2>
+                  <p
+                    style={{
+                      fontFamily: "Chakra Petch, sans-serif",
+                      fontSize: "12.5px",
+                      color: "#7d8ba8",
+                      textAlign: "center",
+                      marginBottom: "24px",
+                    }}
+                  >
+                    Pick a time control. They have 60 seconds to accept.
+                  </p>
+
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(3, 1fr)",
+                      gap: "12px",
+                      marginBottom: "24px",
+                    }}
+                  >
+                    {timeControls.map((control) => (
+                      <div
+                        key={control.id}
+                        style={{
+                          background: "rgba(0,229,255,.025)",
+                          border: "1px solid rgba(0,229,255,.2)",
+                          borderRadius: "8px",
+                          padding: "16px 10px",
+                          textAlign: "center",
+                        }}
+                      >
+                        <div
+                          style={{ fontSize: "1.4rem", marginBottom: "4px" }}
+                        >
+                          {control.icon}
+                        </div>
+                        <div
+                          style={{
+                            fontFamily: "Orbitron, sans-serif",
+                            fontSize: "12px",
+                            fontWeight: 800,
+                            color: "#fff",
+                            textTransform: "uppercase",
+                            marginBottom: "8px",
+                          }}
+                        >
+                          {control.name}
+                        </div>
+                        <div style={{ display: "grid", gap: "6px" }}>
+                          {control.options.map((option, idx) => {
+                            const btnId = `${control.id}-${idx}`;
+                            return (
+                              <button
+                                key={btnId}
+                                type="button"
+                                onClick={() =>
+                                  handleSelectTimeControl(
+                                    control,
+                                    option,
+                                    btnId,
+                                  )
+                                }
+                                style={{
+                                  padding: "8px",
+                                  borderRadius: "4px",
+                                  border:
+                                    selectedBtn === btnId
+                                      ? "1px solid #00e5ff"
+                                      : "1px solid rgba(0,229,255,.22)",
+                                  background:
+                                    selectedBtn === btnId
+                                      ? "rgba(0,229,255,.14)"
+                                      : "rgba(0,229,255,.03)",
+                                  color:
+                                    selectedBtn === btnId
+                                      ? "#a8f8ff"
+                                      : "#b8c6dd",
+                                  fontFamily: "Chakra Petch, sans-serif",
+                                  fontSize: "11px",
+                                  fontWeight: 700,
+                                  letterSpacing: "0.14em",
+                                  textTransform: "uppercase",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                {option.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ display: "flex", gap: "10px" }}>
+                    <button
+                      type="button"
+                      onClick={closeChallengeModal}
+                      style={{
+                        flex: 1,
+                        padding: "13px",
+                        background: "transparent",
+                        border: "1px solid rgba(0,229,255,.3)",
+                        borderRadius: "4px",
+                        color: "#7d8ba8",
+                        fontFamily: "Chakra Petch, sans-serif",
+                        fontWeight: 700,
+                        fontSize: "12px",
+                        letterSpacing: "0.14em",
+                        textTransform: "uppercase",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendChallenge}
+                      disabled={!selectedTimeControl}
+                      style={{
+                        flex: 2,
+                        padding: "13px",
+                        background: selectedTimeControl
+                          ? "linear-gradient(90deg, #00e5ff, #a8f8ff)"
+                          : "rgba(0,229,255,.05)",
+                        border: selectedTimeControl
+                          ? "none"
+                          : "1px solid rgba(0,229,255,.2)",
+                        borderRadius: "4px",
+                        color: selectedTimeControl ? "#050510" : "#7d8ba8",
+                        fontFamily: "Chakra Petch, sans-serif",
+                        fontWeight: 800,
+                        fontSize: "13px",
+                        letterSpacing: "0.16em",
+                        textTransform: "uppercase",
+                        cursor: selectedTimeControl ? "pointer" : "not-allowed",
+                      }}
+                    >
+                      ⚔ Send Challenge
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {challengeStep === "waiting" && (
+                <div style={{ textAlign: "center" }}>
+                  <div
+                    style={{
+                      fontFamily: "Chakra Petch, sans-serif",
+                      fontSize: "11px",
+                      letterSpacing: "0.22em",
+                      color: "#00e5ff",
+                      textTransform: "uppercase",
+                      fontWeight: 700,
+                      marginBottom: "12px",
+                    }}
+                  >
+                    [ Waiting... ]
+                  </div>
+                  <h2
+                    style={{
+                      fontFamily: "Orbitron, sans-serif",
+                      fontSize: "20px",
+                      fontWeight: 800,
+                      color: "#fff",
+                      textTransform: "uppercase",
+                      margin: "0 0 20px",
+                    }}
+                  >
+                    Waiting for {challengeTarget.username}
+                  </h2>
+                  <div
+                    style={{
+                      fontFamily: "Orbitron, sans-serif",
+                      fontSize: "36px",
+                      fontWeight: 800,
+                      color: challengeCountdown <= 10 ? "#ff6bb0" : "#00e5ff",
+                      marginBottom: "24px",
+                      letterSpacing: "0.1em",
+                    }}
+                  >
+                    {challengeCountdown}s
+                  </div>
+                  <p
+                    style={{
+                      fontFamily: "Chakra Petch, sans-serif",
+                      fontSize: "12px",
+                      color: "#7d8ba8",
+                      marginBottom: "20px",
+                    }}
+                  >
+                    ⏳ Awaiting their response...
+                  </p>
+                  <button
+                    type="button"
+                    onClick={closeChallengeModal}
+                    style={{
+                      padding: "11px 22px",
+                      background: "rgba(255,45,149,.06)",
+                      border: "1px solid rgba(255,45,149,.35)",
+                      borderRadius: "4px",
+                      color: "#ff6bb0",
+                      fontFamily: "Chakra Petch, sans-serif",
+                      fontWeight: 700,
+                      fontSize: "12px",
+                      letterSpacing: "0.14em",
+                      textTransform: "uppercase",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Cancel Challenge
+                  </button>
+                </div>
+              )}
+
+              {challengeStep === "result" && challengeMessage && (
+                <div style={{ textAlign: "center" }}>
+                  <div style={{ fontSize: "48px", marginBottom: "16px" }}>
+                    {challengeMessage.type === "declined"
+                      ? "✕"
+                      : challengeMessage.type === "expired"
+                        ? "⏱"
+                        : "⚠️"}
+                  </div>
+                  <h2
+                    style={{
+                      fontFamily: "Orbitron, sans-serif",
+                      fontSize: "20px",
+                      fontWeight: 800,
+                      color:
+                        challengeMessage.type === "declined"
+                          ? "#ff6bb0"
+                          : "#00e5ff",
+                      textTransform: "uppercase",
+                      margin: "0 0 16px",
+                    }}
+                  >
+                    {challengeMessage.text}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={closeChallengeModal}
+                    style={{
+                      padding: "11px 24px",
+                      background: "linear-gradient(90deg, #00e5ff, #a8f8ff)",
+                      border: "none",
+                      borderRadius: "4px",
+                      color: "#050510",
+                      fontFamily: "Chakra Petch, sans-serif",
+                      fontWeight: 800,
+                      fontSize: "12px",
+                      letterSpacing: "0.14em",
+                      textTransform: "uppercase",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Close
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </>
   );
