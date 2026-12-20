@@ -12,16 +12,19 @@ export function AuthProvider({ children }) {
     checkAuth();
   }, []);
 
-  // Register with socket whenever the user is logged in
+  // Register this user with the socket whenever they're logged in.
+  // This is what populates server-side `userSockets[userId]`, which is
+  // required for notifications and challenges to reach the right browser.
   useEffect(() => {
     if (!user) return;
 
     const socket = getSocket();
+    const userId = user.id || user._id;
+    const username = user.username;
+
     const register = () => {
-      socket.emit('registerUser', {
-        userId: user.id || user._id,
-        username: user.username,
-      });
+      console.log('[AuthContext] emitting registerUser', { userId, username, socketId: socket.id, connected: socket.connected });
+      socket.emit('registerUser', { userId, username });
     };
 
     if (socket.connected) {
@@ -78,10 +81,10 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     localStorage.removeItem('authToken');
 
-    // Unregister from socket before clearing user
     if (user) {
       const socket = getSocket();
-      socket.emit('unregisterUser', { userId: user.id || user._id });
+      const userId = user.id || user._id;
+      socket.emit('unregisterUser', { userId });
     }
 
     try {

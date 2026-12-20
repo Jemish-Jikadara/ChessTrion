@@ -1,4 +1,4 @@
- # ChessTrion — React + Express (converted)--code taken by hi10 :)
+ # ChessTrion — React + Express (converted)
 
 This package contains two projects that together make up the full app:
 
