@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { PieceSetPreview } from '../components/ChessBoard';
@@ -25,6 +25,7 @@ const THEMES = {
 
 const Profile = () => {
   const { logout } = useAuth();
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [games, setGames] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,6 +34,7 @@ const Profile = () => {
   const [allGamesLoaded, setAllGamesLoaded] = useState(false);
   const [loadingAllGames, setLoadingAllGames] = useState(false);
   const [gamesError, setGamesError] = useState('');
+  const [gamePage, setGamePage] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -52,6 +54,7 @@ const Profile = () => {
 
     if (showAllGames) {
       setShowAllGames(false);
+      setGamePage(0);
       return;
     }
 
@@ -62,6 +65,7 @@ const Profile = () => {
         const res = await api.get('/profile', { params: { allGames: true } });
         setGames(res.data.games || []);
         setAllGamesLoaded(true);
+        setGamePage(0);
       } catch {
         setGamesError('Could not load all games. Please try again.');
         return;
@@ -112,6 +116,17 @@ const Profile = () => {
       </div>
     );
   }
+
+  const gamesPerPage = 10;
+  const orderedGames = [...games].sort(
+    (first, second) => new Date(second.createdAt) - new Date(first.createdAt)
+  );
+  const totalGamePages = Math.ceil(orderedGames.length / gamesPerPage);
+  const pageStart = gamePage * gamesPerPage;
+  const pageEnd = Math.min(pageStart + gamesPerPage, orderedGames.length);
+  const visibleGames = showAllGames
+    ? orderedGames.slice(pageStart, pageEnd)
+    : orderedGames.slice(0, 5);
 
   const t = THEMES[user.boardTheme] || THEMES.classic;
   return (
@@ -466,6 +481,11 @@ const Profile = () => {
           gap: 24px;
         }
 
+        .profile-body > div:first-child,
+        #games {
+          min-width: 0;
+        }
+
         @media (max-width: 900px) {
           .profile-body { grid-template-columns: 1fr; }
         }
@@ -482,6 +502,21 @@ const Profile = () => {
           justify-content: space-between;
           letter-spacing: 0.12em;
           text-transform: uppercase;
+        }
+
+        #games .sec-title > span {
+          display: flex;
+          align-items: baseline;
+          gap: 9px;
+        }
+
+        .games-total {
+          color: #8C95AE;
+          font-family: var(--h-font-tech);
+          font-size: 10px;
+          font-weight: 500;
+          letter-spacing: 0.08em;
+          text-transform: none;
         }
 
         .sec-title a,
@@ -667,13 +702,17 @@ const Profile = () => {
            TABLE
            ========================================================= */
         .table-wrap {
-          background: rgba(5,5,16,0.75);
+          background: #0D1022;
           border: 1px solid rgba(0,229,255,0.25);
           border-radius: 8px;
-          overflow: hidden;
+          overflow-x: auto;
           box-shadow:
             0 0 30px rgba(0,229,255,0.12),
             inset 0 0 30px rgba(0,229,255,0.04);
+        }
+
+        .games-table {
+          min-width: 760px;
         }
 
         .profile-body table {
@@ -682,36 +721,98 @@ const Profile = () => {
         }
 
         .profile-body thead {
-          background: rgba(0,229,255,0.06);
-          border-bottom: 1px solid rgba(0,229,255,0.22);
+          background: #0D1022;
+          border-bottom: 1px solid rgba(148,163,184,0.18);
         }
 
         .profile-body th {
           padding: 12px 14px;
           font-family: var(--h-font-tech);
-          font-size: 10.5px;
+          font-size: 10px;
           font-weight: 700;
           text-transform: uppercase;
-          letter-spacing: 0.22em;
-          color: var(--h-cyan);
+          letter-spacing: 0.16em;
+          color: #A7B0CA;
           text-align: left;
+          white-space: nowrap;
         }
 
         .profile-body td {
           padding: 13px 14px;
           font-size: 13px;
           color: var(--h-text);
-          border-bottom: 1px solid rgba(255,255,255,0.05);
+          border-bottom: 1px solid rgba(148,163,184,0.12);
         }
 
         .profile-body tr:last-child td { border-bottom: none; }
-        .profile-body tr:hover td { background: rgba(0,229,255,0.05); }
+        .profile-body tr[data-game-row="true"] { cursor: pointer; }
+        .profile-body tr[data-game-row="true"]:hover td { background: rgba(39,229,250,0.07); }
+        .profile-body tr[data-game-row="true"]:focus-visible td {
+          background: rgba(39,229,250,0.09);
+          outline: 1px solid rgba(39,229,250,0.45);
+          outline-offset: -1px;
+        }
 
         .td-p {
           color: #ffffff;
           font-family: var(--h-font-tech);
           font-weight: 700;
           letter-spacing: 0.04em;
+        }
+
+        .game-player {
+          display: inline-flex;
+          align-items: center;
+          gap: 9px;
+          white-space: nowrap;
+        }
+
+        .game-player::before {
+          content: '';
+          width: 8px;
+          height: 8px;
+          flex: 0 0 8px;
+        }
+
+        .game-player-white::before { background: #F7F8FC; }
+        .game-player-black::before {
+          border: 1px solid #A7B0CA;
+          background: transparent;
+        }
+
+        .game-mode-cell { min-width: 105px; }
+        .game-mode {
+          display: block;
+          font-family: var(--h-font-tech);
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.03em;
+          white-space: nowrap;
+        }
+
+        .game-mode-rapid { color: #27E5FA; }
+        .game-mode-blitz { color: #B691FF; }
+        .game-mode-bullet { color: #FF79B6; }
+        .game-mode-other { color: #D7DCEF; }
+
+        .game-time-control {
+          display: block;
+          margin-top: 3px;
+          color: #8C95AE;
+          font-size: 11px;
+          white-space: nowrap;
+        }
+
+        .game-result {
+          color: #E8ECF7;
+          font-family: var(--h-font-tech);
+          font-weight: 700;
+          white-space: nowrap;
+        }
+
+        .game-played {
+          color: #C0C7D9;
+          white-space: nowrap;
         }
 
         .bw {
@@ -761,6 +862,38 @@ const Profile = () => {
           gap: 6px;
           align-items: center;
           flex-wrap: nowrap;
+        }
+
+        .games-pagination {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          gap: 16px;
+          margin-top: 14px;
+          color: var(--h-soft);
+          font-family: var(--h-font-tech);
+          font-size: 12px;
+          letter-spacing: 0.1em;
+        }
+
+        .games-pagination button {
+          padding: 5px 10px;
+          background: rgba(0,229,255,0.06);
+          border: 1px solid rgba(0,229,255,0.3);
+          border-radius: 4px;
+          color: var(--h-cyan);
+          font: inherit;
+          cursor: pointer;
+        }
+
+        .games-pagination button:hover:not(:disabled) {
+          background: rgba(0,229,255,0.14);
+          border-color: var(--h-cyan);
+        }
+
+        .games-pagination button:disabled {
+          opacity: 0.4;
+          cursor: not-allowed;
         }
 
         .btn-watch {
@@ -929,6 +1062,11 @@ const Profile = () => {
            RESPONSIVE
            ========================================================= */
         @media (max-width: 768px) {
+          #games .table-wrap {
+            width: calc(100vw - 48px);
+            max-width: 100%;
+            box-sizing: border-box;
+          }
           .avatar-row {
             flex-direction: column;
             align-items: flex-start;
@@ -959,10 +1097,6 @@ const Profile = () => {
           }
           .profile-body table { font-size: 12px; }
           .profile-body th, .profile-body td { padding: 9px 10px; }
-          .profile-body table th:nth-child(5),
-          .profile-body table td:nth-child(5),
-          .profile-body table th:nth-child(6),
-          .profile-body table td:nth-child(6) { display: none; }
           .btn-watch,
           .btn-review {
             padding: 4px 8px;
@@ -1069,7 +1203,14 @@ const Profile = () => {
 
             <div id="games">
               <div className="sec-title">
-                <span>{showAllGames ? 'All Games' : 'Recent Games'}</span>
+                <span>
+                  {showAllGames ? 'All Games' : 'Recent Games'}
+                  <small className="games-total">
+                    {showAllGames
+                      ? `${orderedGames.length} total`
+                      : `${user.gamesPlayed ?? orderedGames.length} total`}
+                  </small>
+                </span>
 
                 {games.length > 5 && (
                   <button
@@ -1083,52 +1224,121 @@ const Profile = () => {
               </div>
               {gamesError && <p role="alert" style={{ color: 'var(--h-pink-2)', margin: '-8px 0 12px' }}>{gamesError}</p>}
               <div className="table-wrap">
-                <table>
+                <table className="games-table">
                   <thead>
                     <tr>
-                      <th>#</th>
                       <th>White</th>
                       <th>Black</th>
-                      <th>Winner</th>
+                      <th>Mode</th>
+                      <th>Result</th>
                       <th>Moves</th>
-                      <th>Date</th>
-                      <th></th>
+                      <th>Played</th>
+                      <th>Replay</th>
                     </tr>
                   </thead>
                   <tbody>
                     {(!games || games.length === 0) ? (
                       <tr><td colSpan="7" className="empty-row">No games yet, go play!</td></tr>
                     ) : (
-                      (showAllGames ? games : games.slice(0, 5)).map((game, index) => (
-                        <tr key={game._id}>
-                          <td style={{ color: 'var(--h-cyan)', fontFamily: "'Orbitron', sans-serif", fontWeight: 800 }}>
-                            {String(index + 1).padStart(2, '0')}
-                          </td>
-                          <td className="td-p">{game.whitePlayer}</td>
-                          <td className="td-p">{game.blackPlayer}</td>
-                          <td>
-                            {game.winner === 'white' ? (
-                              <span className="bw">White</span>
-                            ) : game.winner === 'black' ? (
-                              <span className="bb">Black</span>
-                            ) : (
-                              <span className="bd">Draw</span>
-                            )}
-                          </td>
-                          <td>{game.totalMoves}</td>
-                          <td>{new Date(game.createdAt).toLocaleDateString()}</td>
-                          <td>
-                            <div className="game-actions">
-                              <Link to={`/game/${game._id}`} className="btn-watch">▶ View</Link>
-                              <button type="button" className="btn-review">★ Review</button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
+                      visibleGames.map((game) => {
+                        const mode = game.timeMode?.toLowerCase();
+                        const modeName = mode
+                          ? `${mode.charAt(0).toUpperCase()}${mode.slice(1)}`
+                          : '—';
+                        const playedAt = new Date(game.createdAt);
+                        const playedAtLabel = Number.isNaN(playedAt.getTime())
+                          ? '—'
+                          : playedAt.toLocaleString('en-GB', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hourCycle: 'h23',
+                          });
+                        const result = game.winner === 'white'
+                          ? '1–0'
+                          : game.winner === 'black'
+                            ? '0–1'
+                            : '½–½';
+
+                        return (
+                          <tr
+                            key={game._id}
+                            data-game-row="true"
+                            tabIndex={0}
+                            aria-label={`Open replay: ${game.whitePlayer} versus ${game.blackPlayer}`}
+                            onClick={() => navigate(`/game/${game._id}`)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                navigate(`/game/${game._id}`);
+                              }
+                            }}
+                          >
+                            <td className="td-p">
+                              <span className="game-player game-player-white">{game.whitePlayer}</span>
+                            </td>
+                            <td className="td-p">
+                              <span className="game-player game-player-black">{game.blackPlayer}</span>
+                            </td>
+                            <td className="game-mode-cell">
+                              <span className={`game-mode game-mode-${['rapid', 'blitz', 'bullet'].includes(mode) ? mode : 'other'}`}>
+                                {modeName}
+                              </span>
+                              <span className="game-time-control">{game.timeControl || '—'}</span>
+                            </td>
+                            <td><span className="game-result">{result}</span></td>
+                            <td>{game.totalMoves}</td>
+                            <td><time className="game-played" dateTime={game.createdAt}>{playedAtLabel}</time></td>
+                            <td>
+                              <div className="game-actions">
+                                <Link
+                                  to={`/game/${game._id}`}
+                                  className="btn-watch"
+                                  onClick={(event) => event.stopPropagation()}
+                                >
+                                  ▶ View
+                                </Link>
+                                <button
+                                  type="button"
+                                  className="btn-review"
+                                  onClick={(event) => event.stopPropagation()}
+                                >
+                                  ★ Review
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
               </div>
+              {showAllGames && totalGamePages > 0 && (
+                <nav className="games-pagination" aria-label="Game history pagination">
+                  <button
+                    type="button"
+                    onClick={() => setGamePage((page) => page - 1)}
+                    disabled={gamePage === 0}
+                    aria-label="Previous games"
+                  >
+                    ←
+                  </button>
+                  <span aria-live="polite">
+                    {pageStart + 1}–{pageEnd} of {orderedGames.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setGamePage((page) => page + 1)}
+                    disabled={gamePage >= totalGamePages - 1}
+                    aria-label="Next games"
+                  >
+                    →
+                  </button>
+                </nav>
+              )}
             </div>
           </div>
 
