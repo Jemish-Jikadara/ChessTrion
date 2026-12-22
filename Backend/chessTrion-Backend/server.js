@@ -327,13 +327,13 @@ io.on("connection", (socket) => {
       return;
     }
 
-    // Consume the pending entry so no one else can join
+   
     delete customRooms[normalizedCode];
 
     const roomId = `room-${pending.hostSocketId}-${socket.id}`;
     const tc = pending.timeControl;
 
-    // Randomize who gets white
+
     const hostIsWhite = Math.random() < 0.5;
     const hostColor = hostIsWhite ? "w" : "b";
     const joinerColor = hostIsWhite ? "b" : "w";
@@ -386,7 +386,7 @@ io.on("connection", (socket) => {
         whiteTime: room.whiteTime,
         blackTime: room.blackTime,
         turn: room.turn,
-        chat: room.chat, // Send the chat history to the rejoining player
+        chat: room.chat, 
       });
     }
   });
@@ -461,12 +461,10 @@ io.on("connection", (socket) => {
 
     globalChat.push(chatMsg);
 
-    // Limit: purane messages hatao (max 100)
     if (globalChat.length > GLOBAL_CHAT_LIMIT) {
       globalChat.shift();
     }
 
-    // Sabhi connected users ko bhejo
     io.emit("globalMessage", chatMsg);
   });
 
