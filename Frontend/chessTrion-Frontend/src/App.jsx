@@ -32,6 +32,7 @@ import AdminPanel from './pages/AdminPanel';
 import LiveGames from './pages/LiveGames';
 import Spectate from './pages/Spectate';
 import Messages from './pages/Messages'
+import AiCoach from './pages/AiCoach';
 
 function HomeWrapper() {
   const { user } = useAuth();
@@ -72,6 +73,7 @@ function App() {
               <Route path="live-games" element={<LiveGames />} />
               <Route path="watch/:roomId" element={<Spectate />} />
               <Route path="messages" element={<Messages />} />
+              <Route path="ai-coach" element={<AiCoach />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" />} />

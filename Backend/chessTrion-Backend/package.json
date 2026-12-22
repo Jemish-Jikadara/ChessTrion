@@ -20,6 +20,7 @@
   "license": "MIT",
   "dependencies": {
     "@getbrevo/brevo": "^5.0.4",
+    "@google/generative-ai": "^0.21.0",
     "axios": "^1.18.1",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^1.41.3",

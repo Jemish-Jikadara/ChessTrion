@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { getSocket } from '../lib/socket';
-import api from '../api/axios';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { getSocket } from "../lib/socket";
+import api from "../api/axios";
 
 const Navbar = () => {
   const { user } = useAuth();
-  const initials = user?.username?.[0]?.toUpperCase() || 'U';
+  const initials = user?.username?.[0]?.toUpperCase() || "U";
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -22,11 +22,11 @@ const Navbar = () => {
 
     // Fetch initial unread count
     api
-      .get('/api/messages/conversations')
+      .get("/api/messages/conversations")
       .then((res) => {
         const total = (res.data.conversations || []).reduce(
           (sum, c) => sum + (c.unreadCount || 0),
-          0
+          0,
         );
         setUnreadCount(total);
       })
@@ -42,23 +42,23 @@ const Navbar = () => {
     // Listen for read update (when chat is opened)
     const onRead = () => {
       api
-        .get('/api/messages/conversations')
+        .get("/api/messages/conversations")
         .then((res) => {
           const total = (res.data.conversations || []).reduce(
             (sum, c) => sum + (c.unreadCount || 0),
-            0
+            0,
           );
           setUnreadCount(total);
         })
         .catch(() => {});
     };
 
-    socket.on('directMessageReceived', onMessage);
-    socket.on('directMessageSent', onRead);
+    socket.on("directMessageReceived", onMessage);
+    socket.on("directMessageSent", onRead);
 
     return () => {
-      socket.off('directMessageReceived', onMessage);
-      socket.off('directMessageSent', onRead);
+      socket.off("directMessageReceived", onMessage);
+      socket.off("directMessageSent", onRead);
     };
   }, [user]);
 
@@ -72,23 +72,45 @@ const Navbar = () => {
           </Link>
 
           {/* Desktop Links */}
-          <ul className={`cn-nav-links ${isMenuOpen ? 'active' : ''}`}>
-            <li><Link to="/play" onClick={() => setIsMenuOpen(false)}>Play</Link></li>
-            <li><Link to="/online" onClick={() => setIsMenuOpen(false)}>Online</Link></li>
-            <li><Link to="/leaderboard" onClick={() => setIsMenuOpen(false)}>Leaderboard</Link></li>
-            <li><Link to="/friends" onClick={() => setIsMenuOpen(false)}>Friends</Link></li>
+          <ul className={`cn-nav-links ${isMenuOpen ? "active" : ""}`}>
+            <li>
+              <Link to="/play" onClick={() => setIsMenuOpen(false)}>
+                Play
+              </Link>
+            </li>
+            <li>
+              <Link to="/online" onClick={() => setIsMenuOpen(false)}>
+                Online
+              </Link>
+            </li>
+            <li>
+              <Link to="/leaderboard" onClick={() => setIsMenuOpen(false)}>
+                Leaderboard
+              </Link>
+            </li>
+            <li>
+              <Link to="/friends" onClick={() => setIsMenuOpen(false)}>
+                Friends
+              </Link>
+            </li>
+            {user && (
+              <li>
+                <Link
+                  to="/ai-coach"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="cn-nav-ct"
+                >
+                  CT
+                </Link>
+              </li>
+            )}
           </ul>
 
           {/* Right Side Actions */}
           <div className="cn-nav-actions">
-
             {/* Admin button */}
             {user?.role === "admin" && (
-              <Link
-                to="/admin"
-                className="cn-admin-btn"
-                title="Admin Panel"
-              >
+              <Link to="/admin" className="cn-admin-btn" title="Admin Panel">
                 ⚙ Admin
               </Link>
             )}
@@ -116,10 +138,16 @@ const Navbar = () => {
               </Link>
             ) : (
               <>
-                <Link to="/login" className="cn-btn cn-btn-sm cn-btn-outline cn-corners">
+                <Link
+                  to="/login"
+                  className="cn-btn cn-btn-sm cn-btn-outline cn-corners"
+                >
                   Login
                 </Link>
-                <Link to="/register" className="cn-btn cn-btn-sm cn-btn-cyber cn-corners">
+                <Link
+                  to="/register"
+                  className="cn-btn cn-btn-sm cn-btn-cyber cn-corners"
+                >
                   Register
                 </Link>
               </>
@@ -127,7 +155,7 @@ const Navbar = () => {
 
             {/* Hamburger Icon (Mobile) */}
             <div
-              className={`cn-hamburger ${isMenuOpen ? 'open' : ''}`}
+              className={`cn-hamburger ${isMenuOpen ? "open" : ""}`}
               onClick={() => setIsMenuOpen(!isMenuOpen)}
             >
               <span></span>
@@ -244,6 +272,20 @@ const Navbar = () => {
 
         .cn-nav-links a:hover::before{
           opacity:1;
+        }
+
+        .cn-nav-links a.cn-nav-ct {
+          color: #ff6bb0;
+          text-shadow: 0 0 10px rgba(255, 45, 149, 0.5);
+        }
+        
+        .cn-nav-links a.cn-nav-ct:hover {
+          color: #ff9ecb;
+          text-shadow: 0 0 14px rgba(255, 45, 149, 0.75);
+        }
+
+        .cn-nav-links a.cn-nav-ct::before {
+          color: #ff6bb0;
         }
 
         .cn-nav-actions{
