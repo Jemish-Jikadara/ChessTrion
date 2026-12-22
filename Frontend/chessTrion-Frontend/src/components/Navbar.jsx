@@ -1,11 +1,66 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getSocket } from '../lib/socket';
+import api from '../api/axios';
 
 const Navbar = () => {
   const { user } = useAuth();
   const initials = user?.username?.[0]?.toUpperCase() || 'U';
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // ✅ Fetch unread count + listen for new messages
+  useEffect(() => {
+    if (!user) {
+      setUnreadCount(0);
+      return;
+    }
+
+    const myId = user.id || user._id;
+    const socket = getSocket();
+
+    // Fetch initial unread count
+    api
+      .get('/api/messages/conversations')
+      .then((res) => {
+        const total = (res.data.conversations || []).reduce(
+          (sum, c) => sum + (c.unreadCount || 0),
+          0
+        );
+        setUnreadCount(total);
+      })
+      .catch(() => {});
+
+    // Listen for new messages
+    const onMessage = (payload) => {
+      if (String(payload.receiver) === String(myId)) {
+        setUnreadCount((prev) => prev + 1);
+      }
+    };
+
+    // Listen for read update (when chat is opened)
+    const onRead = () => {
+      api
+        .get('/api/messages/conversations')
+        .then((res) => {
+          const total = (res.data.conversations || []).reduce(
+            (sum, c) => sum + (c.unreadCount || 0),
+            0
+          );
+          setUnreadCount(total);
+        })
+        .catch(() => {});
+    };
+
+    socket.on('directMessageReceived', onMessage);
+    socket.on('directMessageSent', onRead);
+
+    return () => {
+      socket.off('directMessageReceived', onMessage);
+      socket.off('directMessageSent', onRead);
+    };
+  }, [user]);
 
   return (
     <>
@@ -27,7 +82,7 @@ const Navbar = () => {
           {/* Right Side Actions */}
           <div className="cn-nav-actions">
 
-            {/* ✅ Admin button — sirf admin ko dikhe */}
+            {/* Admin button */}
             {user?.role === "admin" && (
               <Link
                 to="/admin"
@@ -35,6 +90,23 @@ const Navbar = () => {
                 title="Admin Panel"
               >
                 ⚙ Admin
+              </Link>
+            )}
+
+            {/* ✅ Messages icon with unread badge */}
+            {user && (
+              <Link
+                to="/messages"
+                className="cn-messages-btn"
+                title="Messages"
+                style={{ position: "relative" }}
+              >
+                💬
+                {unreadCount > 0 && (
+                  <span className="cn-msg-badge">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
               </Link>
             )}
 
@@ -207,7 +279,6 @@ const Navbar = () => {
             inset 0 0 12px rgba(255,255,255,0.5);
         }
 
-        /* ✅ ADMIN BUTTON */
         .cn-admin-btn{
           display:inline-flex;
           align-items:center;
@@ -352,6 +423,54 @@ const Navbar = () => {
         }
         .cn-hamburger.open span:nth-child(3){
           transform:translateY(-8px) rotate(-45deg);
+        }
+
+        /* Messages button */
+        .cn-messages-btn {
+          width: 38px;
+          height: 38px;
+          border-radius: 8px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 18px;
+          text-decoration: none;
+          background: rgba(0,229,255,.06);
+          border: 1px solid rgba(0,229,255,.3);
+          transition: all .2s ease;
+        }
+        .cn-messages-btn:hover {
+          background: rgba(0,229,255,.15);
+          box-shadow: 0 0 16px rgba(0,229,255,.5);
+          transform: translateY(-2px);
+        }
+
+        /* ✅ Unread badge */
+        .cn-msg-badge {
+          position: absolute;
+          top: -6px;
+          right: -6px;
+          min-width: 20px;
+          height: 20px;
+          padding: 0 5px;
+          border-radius: 10px;
+          background: #ff2d95;
+          color: #fff;
+          font-family: 'Chakra Petch', sans-serif;
+          font-size: 10px;
+          font-weight: 800;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 0 12px rgba(255,45,149,0.7);
+          border: 1px solid rgba(255,255,255,0.25);
+          animation: badge-pop 0.3s ease both;
+        }
+
+        @keyframes badge-pop {
+          0% { transform: scale(0); }
+          70% { transform: scale(1.2); }
+          100% { transform: scale(1); }
         }
 
         @media (max-width:820px){
