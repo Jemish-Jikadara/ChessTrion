@@ -4,10 +4,20 @@ import { useAuth } from "../context/AuthContext";
 import ChessBoard from "../components/ChessBoard";
 import useOnlineGame from "../hooks/useOnlineGame";
 import api from "../api/axios";
+import { getSocket } from "../lib/socket";
 
 const OnlinePlay = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+    // ── Status tracking for challenge system ──
+useEffect(() => {
+  if (!user) return;
+  const socket = getSocket();
+  socket.emit("setStatus", { status: "playing" });
+  return () => {
+    socket.emit("setStatus", { status: "idle" });
+  };
+}, [user]);
   const preferenceKey = (name) => `chesstrion:${user?.id || user?._id || 'guest'}:${name}`;
   const savedSoundPreference = localStorage.getItem(preferenceKey('moveSoundsEnabled'));
   const online = useOnlineGame({

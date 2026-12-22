@@ -1350,21 +1350,21 @@ const pageStyles = `
   .h-ticker-item{ font-size:10px; }
 }
         /* ✅ Live Games FAB (Global Chat ke upar) */
-        .gc-fab-live {
-          bottom: 90px !important;
-          background: linear-gradient(135deg, #ff2d95, #ff6bb0) !important;
-          box-shadow:
-            0 0 24px rgba(255,45,149,.6),
-            0 0 48px rgba(255,45,149,.35),
-            inset 0 0 10px rgba(255,255,255,.4) !important;
-        }
+.gc-fab-live {
+  bottom: 156px !important;
+  background: linear-gradient(135deg, #c81a6f, #e65596) !important;
+  box-shadow:
+    0 0 16px rgba(200,26,111,.45),
+    0 0 32px rgba(230,85,150,.28),
+    inset 0 0 8px rgba(255,255,255,.3) !important;
+}
 
-        .gc-fab-live:hover {
-          box-shadow:
-            0 0 32px rgba(255,45,149,.85),
-            0 0 60px rgba(255,45,149,.5),
-            inset 0 0 12px rgba(255,255,255,.55) !important;
-        }
+.gc-fab-live:hover {
+  box-shadow:
+    0 0 22px rgba(200,26,111,.65),
+    0 0 44px rgba(230,85,150,.4),
+    inset 0 0 10px rgba(255,255,255,.4) !important;
+}
 /* =========================================================
    GLOBAL CHAT (floating left-bottom)
    ========================================================= */
@@ -1375,7 +1375,7 @@ const pageStyles = `
   width:56px;
   height:56px;
   border-radius:50%;
-  background:linear-gradient(135deg, #00e5ff, #8b5cf6);
+  background:linear-gradient(135deg, #0a9ebd, #6b46c1);
   border:none;
   cursor:pointer;
   display:flex;
@@ -1384,9 +1384,9 @@ const pageStyles = `
   font-size:24px;
   color:#050510;
   box-shadow:
-    0 0 24px rgba(0,229,255,.6),
-    0 0 48px rgba(139,92,246,.35),
-    inset 0 0 10px rgba(255,255,255,.4);
+    0 0 16px rgba(10,158,189,.45),
+    0 0 32px rgba(107,70,193,.28),
+    inset 0 0 8px rgba(255,255,255,.3);
   z-index:90;
   transition:transform .2s ease, box-shadow .2s ease;
 }
@@ -1394,34 +1394,96 @@ const pageStyles = `
 .gc-fab:hover {
   transform:translateY(-3px) scale(1.05);
   box-shadow:
-    0 0 32px rgba(0,229,255,.85),
-    0 0 60px rgba(139,92,246,.5),
-    inset 0 0 12px rgba(255,255,255,.55);
+    0 0 22px rgba(10,158,189,.65),
+    0 0 44px rgba(107,70,193,.4),
+    inset 0 0 10px rgba(255,255,255,.4);
 }
 
-.gc-fab-badge {
+.gc-fab:active {
+  animation:fab-morph .45s cubic-bezier(.34, 1.56, .64, 1);
+}
+
+@keyframes fab-morph {
+  0%   { transform:translateY(-3px) scale(1.05, 1.05); }
+  20%  { transform:translateY(-3px) scale(1.3, .72); }
+  45%  { transform:translateY(-3px) scale(.88, 1.18); }
+  70%  { transform:translateY(-3px) scale(1.1, .94); }
+  88%  { transform:translateY(-3px) scale(.98, 1.03); }
+  100% { transform:translateY(-3px) scale(1.05, 1.05); }
+}
+
+.gc-fab-badge-wrap {
   position:absolute;
   top:-4px;
   right:-4px;
-  min-width:20px;
-  height:20px;
-  padding:0 5px;
-  border-radius:10px;
-  background:#ff2d95;
+  min-width:22px;
+  height:22px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  pointer-events:none;
+}
+
+.gc-fab-badge-goo {
+  position:absolute;
+  inset:0;
+  filter:url(#badge-goo);
+  z-index:0;
+}
+
+.gc-fab-badge-shape {
+  position:absolute;
+  inset:0;
+  border-radius:11px;
+  background:linear-gradient(135deg, #c9186d, #ef4d92);
+  box-shadow:0 0 10px rgba(201, 24, 109, .55);
+}
+
+.gc-fab-badge-drip {
+  position:absolute;
+  top:100%;
+  left:50%;
+  width:7px;
+  height:7px;
+  background:#ef4d92;
+  border-radius:50%;
+  transform:translateX(-50%);
+  opacity:0;
+  animation:badge-drip 2.6s ease-in-out infinite;
+}
+
+.gc-fab-badge-drip.drip-2 {
+  animation-delay:1.3s;
+  width:5px;
+  height:5px;
+  background:#c9186d;
+}
+
+.gc-fab-badge-text {
+  position:relative;
+  z-index:1;
   color:#fff;
   font-family:'Chakra Petch', sans-serif;
   font-size:10px;
   font-weight:800;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  box-shadow:0 0 12px rgba(255,45,149,.7);
+  padding:0 5px;
+  line-height:1;
+  text-shadow:0 1px 2px rgba(0,0,0,.45);
+}
+
+@keyframes badge-drip {
+  0%, 55% { opacity:0; transform:translateX(-50%) translateY(-6px) scale(.3); }
+  65%     { opacity:1; transform:translateX(-50%) translateY(-4px) scale(1); }
+  78%     { opacity:.95; transform:translateX(-50%) translateY(2px) scale(.95); }
+  88%     { opacity:.65; transform:translateX(-50%) translateY(8px) scale(.7); }
+  96%     { opacity:.3; transform:translateX(-50%) translateY(13px) scale(.4); }
+  100%    { opacity:0; transform:translateX(-50%) translateY(16px) scale(.15); }
 }
 
 .gc-panel {
   position:fixed;
-  bottom:90px;
-  left:24px;
+  bottom:24px;
+  left:92px;
   width:340px;
   max-height:480px;
   background:
@@ -1434,7 +1496,7 @@ const pageStyles = `
     0 0 80px rgba(255,45,149,.1);
   display:flex;
   flex-direction:column;
-  z-index:89;
+  z-index:91;
   overflow:hidden;
   animation:gc-slide-up .25s ease both;
 }
@@ -1637,10 +1699,11 @@ const pageStyles = `
 
 @media (max-width: 560px) {
   .gc-panel {
-    left:12px;
-    right:12px;
+    left:8px;
+    right:8px;
     width:auto;
-    bottom:84px;
+    bottom:200px;
+    max-height:60vh;
   }
   .gc-fab {
     bottom:18px;
@@ -1649,6 +1712,30 @@ const pageStyles = `
     height:50px;
     font-size:22px;
   }
+  .gc-fab-notif { bottom:78px !important; }
+  .gc-fab-live  { bottom:138px !important; }
+}
+
+/* ── NOTIFICATION FAB ── */
+.gc-fab-notif {
+  bottom: 90px !important;
+  background: linear-gradient(135deg, #c9a227, #9e7a0f) !important;
+  box-shadow:
+    0 0 16px rgba(201,162,39,.45),
+    0 0 32px rgba(158,122,15,.28),
+    inset 0 0 8px rgba(255,255,255,.3) !important;
+}
+
+.gc-fab-notif:hover {
+  box-shadow:
+    0 0 22px rgba(201,162,39,.65),
+    0 0 44px rgba(158,122,15,.4),
+    inset 0 0 10px rgba(255,255,255,.4) !important;
+}
+
+@media (max-width: 560px) {
+  .gc-fab-notif { bottom: 84px !important; }
+  .gc-fab-live  { bottom: 144px !important; }
 }
 `;
 
@@ -1697,6 +1784,9 @@ const Home = ({ currentUser }) => {
   const globalChat = useGlobalChat({ user: currentUser });
   const [globalChatInput, setGlobalChatInput] = useState('');
   const globalChatEndRef = useRef(null);
+// Notification state
+const [notifications, setNotifications] = useState([]);
+const [notifPanelOpen, setNotifPanelOpen] = useState(false);
 
   useEffect(() => {
     const socket = getSocket();
@@ -1721,6 +1811,30 @@ const Home = ({ currentUser }) => {
     startGameRef.current = startGame;
   }, [startGame]);
 
+  // ── Notification socket ──
+useEffect(() => {
+  if (!currentUser) return;
+  const socket = getSocket();
+
+  const onList = (list) => setNotifications(list || []);
+  const onReceived = (notif) => {
+    setNotifications((prev) => [...prev, notif]);
+  };
+  const onConnect = () => socket.emit('getNotifications');
+
+  socket.on('notificationsList', onList);
+  socket.on('notificationReceived', onReceived);
+  socket.on('connect', onConnect);
+
+  if (socket.connected) socket.emit('getNotifications');
+
+  return () => {
+  socket.off('notificationsList', onList);
+  socket.off('notificationReceived', onReceived);
+  socket.off('connect', onConnect);
+  };
+}, [currentUser]);
+
   const handleSendGlobalChat = () => {
     if (!globalChatInput.trim()) return;
     globalChat.sendMessage(globalChatInput);
@@ -1733,6 +1847,24 @@ const Home = ({ currentUser }) => {
       handleSendGlobalChat();
     }
   };
+
+  const unreadNotifCount = notifications.filter((n) => !n.read).length;
+
+const handleToggleNotifPanel = () => {
+  if (!notifPanelOpen && globalChat.isOpen) globalChat.closeChat();
+  const willOpen = !notifPanelOpen;
+  setNotifPanelOpen(willOpen);
+  if (willOpen && unreadNotifCount > 0) getSocket().emit('markAllNotificationsRead');
+};
+
+const handleCloseNotifPanel = () => setNotifPanelOpen(false);
+
+const handleClearNotifications = () => getSocket().emit('clearNotifications');
+
+const handleToggleGlobalChat = () => {
+  if (!globalChat.isOpen && notifPanelOpen) setNotifPanelOpen(false);
+  globalChat.toggleChat();
+};
 
   const handleResetBoard = () => {
     setupChessGame({
@@ -1808,6 +1940,15 @@ const Home = ({ currentUser }) => {
 
   return (
     <>
+    <svg style={{ position: 'fixed', width: 0, height: 0, pointerEvents: 'none' }} aria-hidden="true">
+  <defs>
+    <filter id="badge-goo" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="blur" />
+      <feColorMatrix in="blur" mode="matrix"
+        values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" />
+    </filter>
+  </defs>
+</svg>
       <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
 
       <div className="h-page">
@@ -2047,17 +2188,120 @@ const Home = ({ currentUser }) => {
           </div>
         )}
 
+        {/* ✅ NOTIFICATION PANEL */}
+{notifPanelOpen && (
+  <div className="gc-panel">
+    <div className="gc-head">
+      <div className="gc-head-left">
+        <span className="gc-status-dot" />
+        <span>Notifications</span>
+      </div>
+      <button className="gc-close" onClick={handleCloseNotifPanel}>✕</button>
+    </div>
+    <div className="gc-messages">
+      {notifications.length === 0 ? (
+        <div className="gc-empty">No notifications yet.</div>
+      ) : (
+        notifications.slice().reverse().map((n) => (
+          <div key={n.id} style={{
+            background: 'rgba(201,162,39,.06)',
+            border: '1px solid rgba(201,162,39,.25)',
+            borderRadius: '6px',
+            padding: '10px 12px',
+            opacity: n.read ? 0.65 : 1,
+          }}>
+            <div style={{
+              fontFamily: "'Chakra Petch', sans-serif",
+              fontSize: '10px',
+              color: '#d4af37',
+              letterSpacing: '0.18em',
+              textTransform: 'uppercase',
+              fontWeight: 700,
+              marginBottom: '4px',
+            }}>
+              🔔 {n.title || n.type}
+            </div>
+            <div style={{ fontSize: '12.5px', color: '#e8f4ff', lineHeight: 1.5 }}>
+              {n.text}
+            </div>
+            <div style={{
+              fontSize: '10px',
+              color: '#7d8ba8',
+              marginTop: '4px',
+              fontFamily: "'Chakra Petch', sans-serif",
+              letterSpacing: '0.1em',
+            }}>
+              {new Date(n.timestamp).toLocaleTimeString()}
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+    {notifications.length > 0 && (
+      <div style={{ padding: '8px 12px', borderTop: '1px solid rgba(0,229,255,.2)' }}>
+        <button
+          onClick={handleClearNotifications}
+          style={{
+            width: '100%',
+            padding: '8px',
+            background: 'rgba(255,45,149,.06)',
+            border: '1px solid rgba(255,45,149,.35)',
+            borderRadius: '4px',
+            color: '#ff6bb0',
+            fontFamily: "'Chakra Petch', sans-serif",
+            fontSize: '10.5px',
+            fontWeight: 700,
+            letterSpacing: '0.14em',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+          }}
+        >
+          Clear All
+        </button>
+      </div>
+    )}
+  </div>
+)}
+
+{/* ✅ NOTIFICATION BELL FAB */}
+<button
+  className="gc-fab gc-fab-notif"
+  onClick={handleToggleNotifPanel}
+  title="Notifications"
+>
+  🔔
+  {unreadNotifCount > 0 && !notifPanelOpen && (
+  <span className="gc-fab-badge-wrap">
+    <span className="gc-fab-badge-goo">
+      <span className="gc-fab-badge-shape" />
+      <span className="gc-fab-badge-drip drip-1" />
+      <span className="gc-fab-badge-drip drip-2" />
+    </span>
+    <span className="gc-fab-badge-text">
+      {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+    </span>
+  </span>
+)}
+</button>
+
         <button
           className="gc-fab"
-          onClick={globalChat.toggleChat}
+          onClick={handleToggleGlobalChat}
           title="Global Chat"
         >
           💬
           {globalChat.unreadCount > 0 && !globalChat.isOpen && (
-            <span className="gc-fab-badge">
-              {globalChat.unreadCount > 99 ? '99+' : globalChat.unreadCount}
-            </span>
-          )}
+  <span className="gc-fab-badge-wrap">
+    <span className="gc-fab-badge-goo">
+      <span className="gc-fab-badge-shape" />
+      <span className="gc-fab-badge-drip drip-1" />
+      <span className="gc-fab-badge-drip drip-2" />
+    </span>
+    <span className="gc-fab-badge-text">
+      {globalChat.unreadCount > 99 ? '99+' : globalChat.unreadCount}
+    </span>
+  </span>
+)}
         </button>
       </div>
     </>

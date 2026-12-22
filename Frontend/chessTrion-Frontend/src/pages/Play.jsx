@@ -41,6 +41,22 @@ const Play = () => {
     multiplePremove: user?.multiplePremove ?? true,
   });
 
+  // ── Status tracking for challenge system ──
+useEffect(() => {
+  if (!user) return;
+  const socket = getSocket();
+  const status = chess.gameStarted && !chess.gameOver ? 'playing' : 'idle';
+  socket.emit('setStatus', { status });
+}, [user, chess.gameStarted, chess.gameOver]);
+
+useEffect(() => {
+  if (!user) return;
+  const socket = getSocket();
+  return () => {
+    socket.emit('setStatus', { status: 'idle' });
+  };
+}, [user]);
+
   const [screen, setScreen] = useState('mode');
   const [isBotMode, setIsBotMode] = useState(false);
   const [selectedBot, setSelectedBot] = useState(null);

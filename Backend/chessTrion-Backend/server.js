@@ -32,11 +32,7 @@ const allowedOrigins = [
   "https://localhost",
 ];
 const io = new Server(server, {
-  cors: {
-    origin: allowedOrigins,
-    methods: ["GET", "POST"],
-    credentials: true,
-  },
+  cors: { origin: allowedOrigins, methods: ["GET", "POST"], credentials: true },
 });
 const PORT = process.env.PORT || 3000;
 app.set("trust proxy", 1);
@@ -44,13 +40,7 @@ connectDB();
 app.use(express.static(path.join(__dirname, "public")));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-app.use(
-  cors({
-    origin: allowedOrigins,
-    credentials: true,
-  }),
-);
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 
 app.use(session({
   secret: process.env.SESSION_SECRET || "ChessTrionsecret",
@@ -59,95 +49,119 @@ app.use(session({
   proxy: true,
   store: MongoStore.create({ mongoUrl: process.env.MONGO_URI }),
   cookie: {
-  maxAge: 1000 * 60 * 60 * 24 * 7,
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
-}
+    maxAge: 1000 * 60 * 60 * 24 * 7,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  },
 }));
 app.use(passport.initialize());
 app.use(passport.session());
+
 app.get("/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "ChessTrion server is healthy",
-    uptime: process.uptime(),
-  });
+  res.status(200).json({ success: true, message: "ChessTrion server is healthy", uptime: process.uptime() });
 });
 
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message:
-      "ChessTrion API is running. This is a JSON API server — the website itself is served separately by the React app (default: http://localhost:5173).",
+    message: "ChessTrion API is running. This is a JSON API server — the website itself is served separately by the React app (default: http://localhost:5173).",
   });
 });
+
+app.use("/", friendRoutes);
 app.use("/", authRoutes);
 app.use("/", gameRoutes);
 app.use("/", pageRoutes);
 app.use("/", settingsRoutes);
-app.use("/", friendRoutes);
 app.use("/", reportRoutes);
 app.use("/", adminRoutes);
-app.use((req, res) => {
-  res.status(404).json({ success: false, message: "Not found" });
-});
+
+app.use((req, res) => res.status(404).json({ success: false, message: "Not found" }));
 app.use((err, req, res, next) => {
   console.error(err);
-  res
-    .status(500)
-    .json({ success: false, message: err.message || "Something went wrong" });
+  res.status(500).json({ success: false, message: err.message || "Something went wrong" });
 });
 
 let waitingPlayer = null;
 let activeUsersCount = 0;
 const rooms = {};
 const socketToRoom = {};
-const customRooms = {}; // 8-digit code -> { hostSocketId, hostPlayer, timeControl, createdAt }
-// ── GLOBAL CHAT (memory-based, last 100 messages) ──
-const globalChat = []; // { id, sender, message, timestamp, avatar }
+const customRooms = {};
+
+const userSockets = {};
+const userStatus = {};
+const pendingChallenges = {};
+const notifications = {};
+
+const globalChat = [];
 const GLOBAL_CHAT_LIMIT = 100;
 
-// ── Generate a unique 8-digit numeric room code ────────────────
+function addNotification(userId, payload) {
+  if (!userId) return null;
+  if (!notifications[userId]) notifications[userId] = [];
+  const notif = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    timestamp: Date.now(),
+    read: false,
+    ...payload,
+  };
+  notifications[userId].push(notif);
+  if (notifications[userId].length > 50) notifications[userId].shift();
+  const socketId = userSockets[userId];
+  if (socketId) io.to(socketId).emit("notificationReceived", notif);
+  return notif;
+}
+app.locals.addNotification = addNotification;
+
+function isUserPlaying(userId) {
+  if (!userId) return false;
+  if (userStatus[userId] === "playing") return true;
+  const socketId = userSockets[userId];
+  if (!socketId) return false;
+  return !!socketToRoom[socketId];
+}
+
+function clearUserChallenges(userId, socketId) {
+  for (const id of Object.keys(pendingChallenges)) {
+    const c = pendingChallenges[id];
+    if (c.fromUserId === userId || c.toUserId === userId) {
+      clearTimeout(c.timer);
+      delete pendingChallenges[id];
+      const other = c.fromSocketId === socketId ? c.toSocketId : c.fromSocketId;
+      io.sockets.sockets.get(other)?.emit("challengeCancelled", { challengeId: id });
+    }
+  }
+}
+
 function generateRoomCode() {
-  let code;
-  let attempts = 0;
+  let code, attempts = 0;
   do {
     code = "";
-    for (let i = 0; i < 8; i++) {
-      code += Math.floor(Math.random() * 10);
-    }
+    for (let i = 0; i < 8; i++) code += Math.floor(Math.random() * 10);
     attempts++;
   } while (customRooms[code] && attempts < 50);
   return code;
 }
 
-// ── Build a game room (shared by matchmaking & custom rooms) ──
 function buildGameRoom({ roomId, tc, whitePlayer, blackPlayer }) {
   const totalSeconds = tc.minutes * 60;
-
   rooms[roomId] = {
     sockets: new Set(),
     moved: false,
     firstMoveTimer: null,
-
     whiteUser: whitePlayer,
     blackUser: blackPlayer,
-
     whiteTime: totalSeconds,
     blackTime: totalSeconds,
     increment: tc.increment || 0,
-
     turn: "w",
     moves: [],
-    chat: [],//for live game chat system
-
-    // ✅ Live Games metadata
+    chat: [],
     timeControl: tc,
     status: "active",
     createdAt: Date.now(),
     spectators: new Set(),
-
     lastUpdate: Date.now(),
     timer: null,
   };
@@ -162,27 +176,20 @@ function buildGameRoom({ roomId, tc, whitePlayer, blackPlayer }) {
   rooms[roomId].timer = setInterval(() => {
     const room = rooms[roomId];
     if (!room) return;
-
     const now = Date.now();
     const elapsed = Math.floor((now - room.lastUpdate) / 1000);
     if (elapsed <= 0) return;
-
     room.lastUpdate = now;
-
     if (room.turn === "w") room.whiteTime -= elapsed;
     else room.blackTime -= elapsed;
-
     io.to(roomId).emit("timerUpdate", {
       whiteTime: room.whiteTime,
       blackTime: room.blackTime,
       turn: room.turn,
     });
-
     if (room.whiteTime <= 0 || room.blackTime <= 0) {
       clearInterval(room.timer);
-      io.to(roomId).emit("timeOut", {
-        winner: room.whiteTime <= 0 ? "black" : "white",
-      });
+      io.to(roomId).emit("timeOut", { winner: room.whiteTime <= 0 ? "black" : "white" });
     }
   }, 1000);
 }
@@ -193,16 +200,184 @@ io.on("connection", (socket) => {
   io.emit("activeUsersUpdate", activeUsersCount);
   socket.emit("globalChatHistory", globalChat);
 
-    // ── LIVE GAMES: get active rooms list ──
+  socket.on("registerUser", ({ userId, username }) => {
+    if (!userId) return;
+    userSockets[userId] = socket.id;
+    socket.data.userId = userId;
+    socket.data.username = username || "Player";
+    socket.emit("registered", { userId });
+  });
+
+  socket.on("unregisterUser", ({ userId }) => {
+    if (!userId) return;
+    if (userSockets[userId] === socket.id) {
+      delete userSockets[userId];
+      delete userStatus[userId];
+      clearUserChallenges(userId, socket.id);
+    }
+  });
+
+  socket.on("setStatus", ({ status }) => {
+    const userId = socket.data.userId;
+    if (!userId) return;
+    if (status === "playing" || status === "idle") userStatus[userId] = status;
+  });
+
+  socket.on("getNotifications", () => {
+    const userId = socket.data.userId;
+    if (!userId) return;
+    socket.emit("notificationsList", notifications[userId] || []);
+  });
+
+  socket.on("markNotificationRead", ({ notificationId }) => {
+    const userId = socket.data.userId;
+    if (!userId || !notifications[userId]) return;
+    const n = notifications[userId].find((x) => x.id === notificationId);
+    if (n) n.read = true;
+    socket.emit("notificationsList", notifications[userId]);
+  });
+
+  socket.on("markAllNotificationsRead", () => {
+    const userId = socket.data.userId;
+    if (!userId || !notifications[userId]) return;
+    notifications[userId].forEach((n) => (n.read = true));
+    socket.emit("notificationsList", notifications[userId]);
+  });
+
+  socket.on("clearNotifications", () => {
+    const userId = socket.data.userId;
+    if (!userId) return;
+    notifications[userId] = [];
+    socket.emit("notificationsList", []);
+  });
+
+  socket.on("sendChallenge", ({ fromUser, toUser, timeControl }) => {
+    if (!fromUser?.id || !toUser?.id || !timeControl) {
+      socket.emit("challengeError", { message: "Invalid challenge data." });
+      return;
+    }
+    if (fromUser.id === toUser.id) {
+      socket.emit("challengeError", { message: "Cannot challenge yourself." });
+      return;
+    }
+    const targetSocketId = userSockets[toUser.id];
+    if (!targetSocketId) {
+      socket.emit("challengeError", { message: `${toUser.username || "User"} is offline.` });
+      return;
+    }
+    const targetSocket = io.sockets.sockets.get(targetSocketId);
+    if (!targetSocket) {
+      delete userSockets[toUser.id];
+      socket.emit("challengeError", { message: "User is not available." });
+      return;
+    }
+    if (isUserPlaying(toUser.id)) {
+      socket.emit("challengeError", { message: `${toUser.username || "User"} is currently playing a game.` });
+      return;
+    }
+    for (const c of Object.values(pendingChallenges)) {
+      if (c.toUserId === toUser.id) {
+        socket.emit("challengeError", { message: `${toUser.username || "User"} already has a pending challenge.` });
+        return;
+      }
+    }
+    for (const c of Object.values(pendingChallenges)) {
+      if (c.fromUserId === fromUser.id) {
+        socket.emit("challengeError", { message: "You already have a pending challenge." });
+        return;
+      }
+    }
+    const challengeId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const expiresAt = Date.now() + 60000;
+    const timer = setTimeout(() => {
+      const c = pendingChallenges[challengeId];
+      if (!c) return;
+      delete pendingChallenges[challengeId];
+      io.sockets.sockets.get(c.fromSocketId)?.emit("challengeExpired", { challengeId });
+      io.sockets.sockets.get(c.toSocketId)?.emit("challengeExpired", { challengeId });
+    }, 60000);
+    pendingChallenges[challengeId] = {
+      id: challengeId,
+      fromUserId: fromUser.id,
+      fromUsername: fromUser.username,
+      fromSocketId: socket.id,
+      toUserId: toUser.id,
+      toUsername: toUser.username,
+      toSocketId: targetSocketId,
+      timeControl,
+      expiresAt,
+      timer,
+    };
+    targetSocket.emit("challengeReceived", {
+      challengeId,
+      from: { id: fromUser.id, username: fromUser.username },
+      timeControl,
+      expiresAt,
+    });
+    socket.emit("challengeSent", { challengeId, expiresAt });
+  });
+
+  socket.on("respondChallenge", ({ challengeId, accept }) => {
+    const c = pendingChallenges[challengeId];
+    if (!c) { socket.emit("challengeError", { message: "Challenge expired." }); return; }
+    if (socket.id !== c.toSocketId) { socket.emit("challengeError", { message: "Not your challenge." }); return; }
+    clearTimeout(c.timer);
+    delete pendingChallenges[challengeId];
+    const challengerSocket = io.sockets.sockets.get(c.fromSocketId);
+    if (!accept) { challengerSocket?.emit("challengeDeclined", { challengeId }); return; }
+    if (!challengerSocket) { socket.emit("challengeError", { message: "Challenger disconnected." }); return; }
+    if (waitingPlayer && (waitingPlayer.socketId === c.fromSocketId || waitingPlayer.socketId === socket.id)) {
+      waitingPlayer = null;
+    }
+    const roomId = `room-${c.fromSocketId}-${socket.id}`;
+    const tc = c.timeControl;
+    const hostIsWhite = Math.random() < 0.5;
+    const hostColor = hostIsWhite ? "w" : "b";
+    const joinerColor = hostIsWhite ? "b" : "w";
+    const whitePlayer = hostIsWhite
+      ? { id: c.fromUserId, username: c.fromUsername }
+      : { id: c.toUserId, username: c.toUsername };
+    const blackPlayer = hostIsWhite
+      ? { id: c.toUserId, username: c.toUsername }
+      : { id: c.fromUserId, username: c.fromUsername };
+    socket.join(roomId);
+    challengerSocket.join(roomId);
+    buildGameRoom({ roomId, tc, whitePlayer, blackPlayer });
+    rooms[roomId].sockets.add(c.fromSocketId);
+    rooms[roomId].sockets.add(socket.id);
+    challengerSocket.emit("matchFound", {
+      roomId, color: hostColor,
+      opponent: { id: c.toUserId, username: c.toUsername },
+      timeControl: tc,
+    });
+    socket.emit("matchFound", {
+      roomId, color: joinerColor,
+      opponent: { id: c.fromUserId, username: c.fromUsername },
+      timeControl: tc,
+    });
+  });
+
+  socket.on("cancelChallenge", ({ challengeId }) => {
+    let c = challengeId ? pendingChallenges[challengeId] : null;
+    if (!c) {
+      for (const pc of Object.values(pendingChallenges)) {
+        if (pc.fromSocketId === socket.id) { c = pc; break; }
+      }
+    }
+    if (!c || c.fromSocketId !== socket.id) return;
+    clearTimeout(c.timer);
+    delete pendingChallenges[c.id];
+    io.sockets.sockets.get(c.toSocketId)?.emit("challengeCancelled", { challengeId: c.id });
+  });
+
   socket.on("getLiveGames", () => {
     const liveGames = [];
-
     for (const [roomId, room] of Object.entries(rooms)) {
-      // Only active games (2 players)
       if (!room.whiteUser || !room.blackUser) continue;
-
       liveGames.push({
         roomId,
+        whiteUserId: room.whiteUser.id,
+        blackUserId: room.blackUser.id,
         whitePlayer: room.whiteUser.username || "White",
         blackPlayer: room.blackUser.username || "Black",
         whiteRating: room.whiteUser.rating || 1200,
@@ -217,11 +392,9 @@ io.on("connection", (socket) => {
         createdAt: room.createdAt || Date.now(),
       });
     }
-
     socket.emit("liveGamesList", liveGames);
   });
 
-  // ── EXISTING: MATCHMAKING ──
   socket.on("findMatch", ({ player, timeControl }) => {
     if (
       waitingPlayer &&
@@ -232,45 +405,26 @@ io.on("connection", (socket) => {
     ) {
       const roomId = `room-${waitingPlayer.socketId}-${socket.id}`;
       const tc = waitingPlayer.timeControl || timeControl;
-
-      // Randomize who gets white
       const hostIsWhite = Math.random() < 0.5;
       const hostColor = hostIsWhite ? "w" : "b";
       const joinerColor = hostIsWhite ? "b" : "w";
-
       const whitePlayer = hostIsWhite ? waitingPlayer.player : player;
       const blackPlayer = hostIsWhite ? player : waitingPlayer.player;
-
       socket.join(roomId);
       io.sockets.sockets.get(waitingPlayer.socketId)?.join(roomId);
-
-      buildGameRoom({
-        roomId,
-        tc,
-        whitePlayer,
-        blackPlayer,
-      });
-
+      buildGameRoom({ roomId, tc, whitePlayer, blackPlayer });
       rooms[roomId].sockets.add(waitingPlayer.socketId);
       rooms[roomId].sockets.add(socket.id);
-
       io.to(waitingPlayer.socketId).emit("matchFound", {
-        roomId,
-        color: hostColor,
+        roomId, color: hostColor,
         opponent: { id: player.id, username: player.username },
         timeControl: tc,
       });
-
       socket.emit("matchFound", {
-        roomId,
-        color: joinerColor,
-        opponent: {
-          id: waitingPlayer.player.id,
-          username: waitingPlayer.player.username,
-        },
+        roomId, color: joinerColor,
+        opponent: { id: waitingPlayer.player.id, username: waitingPlayer.player.username },
         timeControl: tc,
       });
-
       waitingPlayer = null;
     } else {
       waitingPlayer = { socketId: socket.id, player, timeControl };
@@ -278,48 +432,23 @@ io.on("connection", (socket) => {
     }
   });
 
-  // ── NEW: CUSTOM ROOM — create ──
   socket.on("createCustomRoom", ({ player, timeControl }) => {
     const code = generateRoomCode();
-    customRooms[code] = {
-      hostSocketId: socket.id,
-      hostPlayer: player,
-      timeControl,
-      createdAt: Date.now(),
-    };
+    customRooms[code] = { hostSocketId: socket.id, hostPlayer: player, timeControl, createdAt: Date.now() };
     socket.emit("customRoomCreated", { code });
   });
 
-  // ── NEW: CUSTOM ROOM — cancel (host gives up while waiting) ──
   socket.on("cancelCustomRoom", ({ code }) => {
-    if (
-      code &&
-      customRooms[code] &&
-      customRooms[code].hostSocketId === socket.id
-    ) {
+    if (code && customRooms[code] && customRooms[code].hostSocketId === socket.id) {
       delete customRooms[code];
     }
   });
 
-  // ── NEW: CUSTOM ROOM — join ──
   socket.on("joinCustomRoom", ({ player, code }) => {
     const normalizedCode = String(code || "").trim();
-
     const pending = customRooms[normalizedCode];
-    if (!pending) {
-      socket.emit("customRoomError", {
-        message: "Room not found. Check the code and try again.",
-      });
-      return;
-    }
-
-    if (pending.hostSocketId === socket.id) {
-      socket.emit("customRoomError", {
-        message: "You cannot join your own room.",
-      });
-      return;
-    }
-
+    if (!pending) { socket.emit("customRoomError", { message: "Room not found. Check the code and try again." }); return; }
+    if (pending.hostSocketId === socket.id) { socket.emit("customRoomError", { message: "You cannot join your own room." }); return; }
     const hostSocket = io.sockets.sockets.get(pending.hostSocketId);
     if (!hostSocket) {
       delete customRooms[normalizedCode];
@@ -329,7 +458,6 @@ io.on("connection", (socket) => {
 
    
     delete customRooms[normalizedCode];
-
     const roomId = `room-${pending.hostSocketId}-${socket.id}`;
     const tc = pending.timeControl;
 
@@ -337,46 +465,28 @@ io.on("connection", (socket) => {
     const hostIsWhite = Math.random() < 0.5;
     const hostColor = hostIsWhite ? "w" : "b";
     const joinerColor = hostIsWhite ? "b" : "w";
-
     const whitePlayer = hostIsWhite ? pending.hostPlayer : player;
     const blackPlayer = hostIsWhite ? player : pending.hostPlayer;
-
     socket.join(roomId);
     hostSocket.join(roomId);
-
-    buildGameRoom({
-      roomId,
-      tc,
-      whitePlayer,
-      blackPlayer,
-    });
-
+    buildGameRoom({ roomId, tc, whitePlayer, blackPlayer });
     rooms[roomId].sockets.add(pending.hostSocketId);
     rooms[roomId].sockets.add(socket.id);
-
     io.to(pending.hostSocketId).emit("customMatchFound", {
-      roomId,
-      color: hostColor,
+      roomId, color: hostColor,
       opponent: { id: player.id, username: player.username },
       timeControl: tc,
     });
-
     socket.emit("customMatchFound", {
-      roomId,
-      color: joinerColor,
-      opponent: {
-        id: pending.hostPlayer.id,
-        username: pending.hostPlayer.username,
-      },
+      roomId, color: joinerColor,
+      opponent: { id: pending.hostPlayer.id, username: pending.hostPlayer.username },
       timeControl: tc,
     });
   });
 
-  // ── EXISTING: JOIN ONLINE ROOM ──
   socket.on("joinOnlineRoom", ({ roomId }) => {
     socket.join(roomId);
     socketToRoom[socket.id] = roomId;
-
     const room = rooms[roomId];
     if (room) {
       room.sockets.add(socket.id);
@@ -391,20 +501,53 @@ io.on("connection", (socket) => {
     }
   });
 
+  // ── SPECTATOR: join ──
+  socket.on("joinAsSpectator", ({ roomId }) => {
+    const room = rooms[roomId];
+    if (!room) {
+      socket.emit("spectatorError", { message: "Game not found or has ended." });
+      return;
+    }
+    socket.join(roomId);
+    if (!room.spectators) room.spectators = new Set();
+    room.spectators.add(socket.id);
+
+    socket.emit("onlineGameState", {
+      moves: room.moves,
+      whiteTime: room.whiteTime,
+      blackTime: room.blackTime,
+      turn: room.turn,
+      chat: room.chat || [],
+      whitePlayer: room.whiteUser,
+      blackPlayer: room.blackUser,
+      timeControl: room.timeControl,
+      isSpectator: true,
+    });
+
+    io.to(roomId).emit("spectatorCountUpdate", { count: room.spectators.size });
+  });
+
+  // ── SPECTATOR: leave ──
+  socket.on("leaveSpectator", ({ roomId }) => {
+    const room = rooms[roomId];
+    if (room && room.spectators) {
+      room.spectators.delete(socket.id);
+      io.to(roomId).emit("spectatorCountUpdate", { count: room.spectators.size });
+    }
+    socket.leave(roomId);
+  });
+
   socket.on("onlineMove", ({ roomId, move }) => {
     const room = rooms[roomId];
     if (!room) return;
     room.moves.push(move);
-
     if (!room.moved) {
       room.moved = true;
       clearTimeout(room.firstMoveTimer);
       room.firstMoveTimer = null;
     }
-
     const now = Date.now();
     const elapsed = Math.floor((now - room.lastUpdate) / 1000);
-
     if (room.turn === "w") {
       room.whiteTime = Math.max(0, room.whiteTime - elapsed);
       room.whiteTime += room.increment;
@@ -412,45 +555,34 @@ io.on("connection", (socket) => {
       room.blackTime = Math.max(0, room.blackTime - elapsed);
       room.blackTime += room.increment;
     }
-
     room.turn = room.turn === "w" ? "b" : "w";
     room.lastUpdate = now;
-
     socket.to(roomId).emit("opponentMove", move);
-
     io.to(roomId).emit("timerUpdate", {
       whiteTime: room.whiteTime,
       blackTime: room.blackTime,
       turn: room.turn,
     });
   });
-    // ── LIVE GAME CHAT ──
-  socket.on("sendChatMessage", ({ roomId, message, sender }) => {
-  console.log("📨 BACKEND CHAT:", { roomId, message, sender });
-    const room = rooms[roomId];
- if (!room) { console.log("❌ Room not found:", roomId); return; }
-    const text = String(message || "").trim().slice(0, 300); // max 300 chars
-    if (!text) return;
 
+  socket.on("sendChatMessage", ({ roomId, message, sender }) => {
+    const room = rooms[roomId];
+    if (!room) return;
+    const text = String(message || "").trim().slice(0, 300);
+    if (!text) return;
     const chatMsg = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       sender: sender || "Player",
       message: text,
       timestamp: Date.now(),
     };
-
     room.chat.push(chatMsg);
-
     io.to(roomId).emit("chatMessage", chatMsg);
-      console.log("✅ Emitted to room:", roomId);
-
   });
-    // ── GLOBAL CHAT ──
+
   socket.on("sendGlobalMessage", ({ sender, message, avatar }) => {
     const text = String(message || "").trim().slice(0, 300);
-    if (!text) return;
-    if (!sender) return;
-
+    if (!text || !sender) return;
     const chatMsg = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       sender: String(sender).slice(0, 30),
@@ -458,7 +590,6 @@ io.on("connection", (socket) => {
       message: text,
       timestamp: Date.now(),
     };
-
     globalChat.push(chatMsg);
 
     if (globalChat.length > GLOBAL_CHAT_LIMIT) {
@@ -468,56 +599,33 @@ io.on("connection", (socket) => {
     io.emit("globalMessage", chatMsg);
   });
 
-  // ── RESIGN ──
-  socket.on("resign", ({ roomId }) => {
-    socket.to(roomId).emit("opponentResigned");
-    clearRoom(roomId);
-  });
+  socket.on("resign", ({ roomId }) => { socket.to(roomId).emit("opponentResigned"); clearRoom(roomId); });
+  socket.on("offerDraw", ({ roomId }) => { socket.to(roomId).emit("drawOffered"); });
+  socket.on("acceptDraw", ({ roomId }) => { socket.to(roomId).emit("drawAccepted"); clearRoom(roomId); });
+  socket.on("declineDraw", ({ roomId }) => { socket.to(roomId).emit("drawDeclined"); });
+  socket.on("abortGame", ({ roomId }) => { socket.to(roomId).emit("gameAborted"); clearRoom(roomId); });
 
-  // ── DRAW ──
-  socket.on("offerDraw", ({ roomId }) => {
-    socket.to(roomId).emit("drawOffered");
-  });
-
-  socket.on("acceptDraw", ({ roomId }) => {
-    socket.to(roomId).emit("drawAccepted");
-    clearRoom(roomId);
-  });
-
-  socket.on("declineDraw", ({ roomId }) => {
-    socket.to(roomId).emit("drawDeclined");
-  });
-
-  // ── ABORT ──
-  socket.on("abortGame", ({ roomId }) => {
-    socket.to(roomId).emit("gameAborted");
-    clearRoom(roomId);
-  });
-
-  // ── DISCONNECT ──
   socket.on("disconnect", () => {
-    // If this socket was a host of a pending custom room, remove it
     for (const code of Object.keys(customRooms)) {
-      if (customRooms[code].hostSocketId === socket.id) {
-        delete customRooms[code];
+      if (customRooms[code].hostSocketId === socket.id) delete customRooms[code];
+    }
+    for (const [rId, room] of Object.entries(rooms)) {
+      if (room.spectators && room.spectators.delete(socket.id)) {
+        io.to(rId).emit("spectatorCountUpdate", { count: room.spectators.size });
       }
     }
-    // ✅ Remove from spectators if watching
-    for (const room of Object.values(rooms)) {
-      if (room.spectators) {
-        room.spectators.delete(socket.id);
-      }
+    const userId = socket.data.userId;
+    if (userId && userSockets[userId] === socket.id) {
+      delete userSockets[userId];
+      delete userStatus[userId];
+      clearUserChallenges(userId, socket.id);
     }
-
-    if (waitingPlayer && waitingPlayer.socketId === socket.id) {
-      waitingPlayer = null;
-    }
+    if (waitingPlayer && waitingPlayer.socketId === socket.id) waitingPlayer = null;
     const roomId = socketToRoom[socket.id];
     if (roomId && rooms[roomId]) {
       socket.to(roomId).emit("opponentDisconnected");
       rooms[roomId].sockets.delete(socket.id);
     }
-
     delete socketToRoom[socket.id];
     activeUsersCount = Math.max(0, activeUsersCount - 1);
     io.emit("activeUsersUpdate", activeUsersCount);
@@ -528,10 +636,7 @@ io.on("connection", (socket) => {
 function clearRoom(roomId) {
   if (rooms[roomId]) {
     clearInterval(rooms[roomId].timer);
-    if (rooms[roomId].firstMoveTimer) {
-      clearTimeout(rooms[roomId].firstMoveTimer);
-    }
-    // ✅ Notify spectators
+    if (rooms[roomId].firstMoveTimer) clearTimeout(rooms[roomId].firstMoveTimer);
     if (rooms[roomId].spectators) {
       for (const spectatorSocketId of rooms[roomId].spectators) {
         const spectatorSocket = io.sockets.sockets.get(spectatorSocketId);
