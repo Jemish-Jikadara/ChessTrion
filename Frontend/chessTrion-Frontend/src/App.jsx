@@ -31,6 +31,7 @@ import VerifyEmail from './pages/VerifyEmail';
 import AdminPanel from './pages/AdminPanel';
 import LiveGames from './pages/LiveGames';
 import Spectate from './pages/Spectate';
+import Messages from './pages/Messages'
 
 function HomeWrapper() {
   const { user } = useAuth();
@@ -70,6 +71,7 @@ function App() {
               <Route path="admin" element={<AdminPanel />} />
               <Route path="live-games" element={<LiveGames />} />
               <Route path="watch/:roomId" element={<Spectate />} />
+              <Route path="messages" element={<Messages />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" />} />

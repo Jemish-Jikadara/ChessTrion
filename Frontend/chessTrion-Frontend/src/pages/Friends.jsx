@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getSocket } from "../lib/socket";
 import api from "../api/axios";
@@ -844,6 +844,27 @@ const Friends = () => {
                         >
                           {sentRequests.has(u._id) ? "Sent" : "Add"}
                         </button>
+                        {/* ✅ Chat button — search results me bhi */}
+  <Link
+    to="/messages"
+    className="btn-action"
+    style={{
+      background: "rgba(0,229,255,.08)",
+      color: "#00e5ff",
+      border: "1px solid rgba(0,229,255,.35)",
+      textDecoration: "none",
+      padding: "9px 16px",
+      borderRadius: "4px",
+      fontFamily: "Chakra Petch, sans-serif",
+      fontSize: "11px",
+      fontWeight: 700,
+      letterSpacing: ".16em",
+      textTransform: "uppercase",
+    }}
+    title="Send a message"
+  >
+    💬
+  </Link>
                         {roomId ? (
                           <button
                             className="btn-action btn-watch-live"
@@ -955,6 +976,26 @@ const Friends = () => {
                             ⚔ Challenge
                           </button>
                         )}
+                        <Link
+  to={`/messages`}
+  className="btn-action"
+  style={{
+    background: "rgba(0,229,255,.08)",
+    color: "#00e5ff",
+    border: "1px solid rgba(0,229,255,.35)",
+    textDecoration: "none",
+    padding: "9px 16px",
+    borderRadius: "4px",
+    fontFamily: "Chakra Petch, sans-serif",
+    fontSize: "11px",
+    fontWeight: 700,
+    letterSpacing: ".16em",
+    textTransform: "uppercase",
+  }}
+  title="Send a message"
+>
+  💬 Chat
+</Link>
                         <button
                           className="btn-action btn-danger"
                           onClick={() => removeFriend(friend._id)}

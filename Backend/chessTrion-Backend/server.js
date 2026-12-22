@@ -19,6 +19,7 @@ const settingsRoutes = require("./src/routes/settingsRoutes");
 const friendRoutes = require("./src/routes/friendRoutes");
 const reportRoutes = require("./src/routes/reportRoutes");
 const adminRoutes = require("./src/routes/adminRoutes");
+const messageRoutes = require("./src/routes/messageRoutes")
 const { calculateElo } = require("./src/utils/rating");
 
 const app = express();
@@ -76,6 +77,7 @@ app.use("/", pageRoutes);
 app.use("/", settingsRoutes);
 app.use("/", reportRoutes);
 app.use("/", adminRoutes);
+app.use("/", messageRoutes)
 
 app.use((req, res) => res.status(404).json({ success: false, message: "Not found" }));
 app.use((err, req, res, next) => {
@@ -206,6 +208,86 @@ io.on("connection", (socket) => {
     socket.data.userId = userId;
     socket.data.username = username || "Player";
     socket.emit("registered", { userId });
+  });
+    // ── MESSAGE BOX: send message ──
+   socket.on("sendDirectMessage", async ({ toUserId, message }) => {
+    const fromUserId = socket.data.userId;
+    const fromUsername = socket.data.username;
+
+    if (!fromUserId || !toUserId || !message?.trim()) return;
+
+    try {
+      const Message = require("./src/models/Message");
+
+      const newMsg = await Message.create({
+        sender: fromUserId,
+        receiver: toUserId,
+        message: message.trim().slice(0, 1000),
+      });
+
+      const payload = {
+        id: newMsg._id,
+        sender: fromUserId,
+        receiver: toUserId,
+        senderUsername: fromUsername,
+        message: newMsg.message,
+        read: false,
+        createdAt: newMsg.createdAt,
+      };
+
+      // Send to receiver
+      const receiverSocketId = userSockets[toUserId];
+      if (receiverSocketId) {
+        io.to(receiverSocketId).emit("directMessageReceived", payload);
+      }
+
+      // Send back to sender (confirmation)
+      socket.emit("directMessageSent", payload);
+
+      // ✅ Add notification for receiver
+      addNotification(toUserId, {
+        type: "message",
+        title: "New Message",
+        text: `${fromUsername} sent you a message: "${newMsg.message.slice(0, 60)}${newMsg.message.length > 60 ? "..." : ""}"`,
+        fromUserId,
+        fromUsername,
+      });
+    } catch (err) {
+      console.error("Send direct message error:", err);
+      socket.emit("directMessageError", { message: "Failed to send message." });
+    }
+  });
+
+  // ── MESSAGE BOX: mark as read ──
+  socket.on("markDirectMessageRead", async ({ fromUserId }) => {
+    const myUserId = socket.data.userId;
+    if (!myUserId || !fromUserId) return;
+
+    try {
+      const Message = require("./src/models/Message");
+      await Message.updateMany(
+        { sender: fromUserId, receiver: myUserId, read: false },
+        { $set: { read: true } }
+      );
+    } catch (err) {
+      console.error("Mark read error:", err);
+    }
+  });
+    // ── MESSAGE BOX: get unread count ──
+  socket.on("getUnreadMessageCount", async () => {
+    const myUserId = socket.data.userId;
+    if (!myUserId) return;
+
+    try {
+      const Message = require("./src/models/Message");
+      const count = await Message.countDocuments({
+        receiver: myUserId,
+        read: false,
+      });
+      socket.emit("unreadMessageCount", { count });
+    } catch (err) {
+      console.error("Get unread count error:", err);
+    }
   });
 
   socket.on("unregisterUser", ({ userId }) => {
