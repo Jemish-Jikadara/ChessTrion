@@ -1489,13 +1489,20 @@ useEffect(() => {
                   )}
 
                   {online.savedGameId && (
-                    <button
-                      type="button"
-                      className="og-gameover-btn secondary"
-                      onClick={() => navigate(`/replay/${online.savedGameId}`)}
-                    >
-                      ▶ Replay
-                    </button>
+                    <>
+                      <Link
+                        to={`/game/${online.savedGameId}`}
+                        className="og-gameover-btn secondary"
+                      >
+                        ▶ Replay
+                      </Link>
+                      <Link
+                        to={`/game/${online.savedGameId}/review`}
+                        className="og-gameover-btn secondary"
+                      >
+                        ★ Review Game
+                      </Link>
+                    </>
                   )}
                 </div>
               </div>

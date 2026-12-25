@@ -23,6 +23,7 @@ import EditProfile from './pages/EditProfile';
 import OnlinePlay from './pages/OnlinePlay';
 import Online from './pages/Online';
 import Replay from './pages/Replay';
+import GameReview from './pages/GameReview';
 import Status from './pages/Status';
 import CheckEmail from './pages/CheckEmail';
 import TermsOfService from './pages/TermsOfService';
@@ -75,6 +76,7 @@ function App() {
               <Route path="edit-profile" element={<EditProfile />} />
               <Route path="settings" element={<Settings />} />
               <Route path="friends" element={<Friends />} />
+              <Route path="game/:id/review" element={<GameReview />} />
               <Route path="game/:id" element={<Replay />} />
               <Route path="admin" element={<AdminPanel />} />
               <Route path="live-games" element={<LiveGames />} />

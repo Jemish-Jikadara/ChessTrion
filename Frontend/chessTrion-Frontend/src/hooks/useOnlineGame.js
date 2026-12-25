@@ -52,6 +52,7 @@ export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoun
   const [blackTime, setBlackTime] = useState((savedRef.current.timeControl.minutes || 10) * 60);
   const [gameOver, setGameOver] = useState(false);
   const [gameOverInfo, setGameOverInfo] = useState(null);
+  const [savedGameId, setSavedGameId] = useState(null);
   const [drawOffered, setDrawOffered] = useState(false);
   const [canOfferDraw, setCanOfferDraw] = useState(false);
   const [showAbort, setShowAbort] = useState(true);
@@ -100,7 +101,7 @@ export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoun
     const tournamentMatchId = sessionStorage.getItem('tournamentMatchId');
     const tournamentRound = sessionStorage.getItem('tournamentRound');
     try {
-      await api.post('/api/games', {
+      const response = await api.post('/api/games', {
         whiteUser: playerColor === 'w' ? user?.id : opponent.id,
         blackUser: playerColor === 'b' ? user?.id : opponent.id,
         gameId: roomId,
@@ -115,6 +116,7 @@ export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoun
         matchId: tournamentMatchId || undefined,
         round: tournamentRound ? Number(tournamentRound) : undefined,
       });
+      setSavedGameId(response.data?.game?._id || null);
       // Clean up tournament sessionStorage after saving
      
     } catch (err) { console.error('Failed to save online game:', err); }
@@ -239,6 +241,10 @@ export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoun
     const onChatMessage = (msg) => {
   setChatMessages((prev) => [...prev, msg]);
 };
+    const onGameSaved = ({ roomId: savedRoomId, gameId: persistedGameId } = {}) => {
+      if (savedRoomId && savedRoomId !== roomId) return;
+      if (persistedGameId) setSavedGameId(persistedGameId);
+    };
 
     socket.on('opponentMove', onOpponentMove);
     socket.on('timerUpdate', onTimerUpdate);
@@ -253,6 +259,7 @@ export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoun
     socket.on('gameAborted', onGameAborted);
     socket.on('firstMoveTimeout', onFirstMoveTimeout);
     socket.on('chatMessage', onChatMessage);
+    socket.on('gameSaved', onGameSaved);
 
     return () => {
       socket.off('opponentMove', onOpponentMove);
@@ -268,6 +275,7 @@ export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoun
       socket.off('gameAborted', onGameAborted);
       socket.off('firstMoveTimeout', onFirstMoveTimeout);
       socket.off('chatMessage', onChatMessage);
+      socket.off('gameSaved', onGameSaved);
       if (disconnectTimerRef.current) clearInterval(disconnectTimerRef.current);
     };
   }, [invalid, roomId, afterMove, finish, playerColor, refresh]);
@@ -511,7 +519,7 @@ export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoun
     whiteTime, blackTime, formatTime, gameOver, gameOverInfo, drawOffered, canOfferDraw,
     showAbort, disconnectMessage, status, handleSquareClick, handleDragStart, handleDrop,
     premoves, clearPremoves,chatMessages, sendChatMessage, 
-    promotionPending, completePromotion, cancelPromotion,
+    promotionPending, completePromotion, cancelPromotion, savedGameId,
     resign, offerDraw, acceptDraw, declineDraw, abort,
   };
 }

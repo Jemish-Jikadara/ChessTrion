@@ -32,6 +32,13 @@ async function saveGame(req, res) {
             const existing = await Game.findOne({ gameId });
 
             if (existing) {
+                const io = req.app.get("io");
+                if (io) {
+                    io.to(gameId).emit("gameSaved", {
+                        roomId: gameId,
+                        gameId: String(existing._id)
+                    });
+                }
                 return res.status(200).json({
                     success: true,
                     game: existing
@@ -59,6 +66,16 @@ async function saveGame(req, res) {
             game: game._id,
             moves: Array.isArray(moves) ? moves : []
         });
+
+        if (gameId) {
+            const io = req.app.get("io");
+            if (io) {
+                io.to(gameId).emit("gameSaved", {
+                    roomId: gameId,
+                    gameId: String(game._id)
+                });
+            }
+        }
 
         // ── Skip ratings for unrated tournaments ─────
         let skipRating = false;

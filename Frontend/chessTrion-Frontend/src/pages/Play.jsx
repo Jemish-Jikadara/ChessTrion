@@ -2028,6 +2028,7 @@ useEffect(() => {
                             type="button"
                             className="action-btn primary"
                             onClick={() => {
+                              setSavedGameId(null);
                               const botConfig = isBotMode && selectedBot
                                 ? {
                                     ...selectedBot,
@@ -2047,13 +2048,22 @@ useEffect(() => {
                             New Game
                           </button>
                           {savedGameId && (
-                            <button
-                              type="button"
-                              className="action-btn secondary"
-                              onClick={() => navigate(`/replay/${savedGameId}`)}
-                            >
-                              ▶ Replay
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="action-btn secondary"
+                                onClick={() => navigate(`/game/${savedGameId}`)}
+                              >
+                                ▶ Replay
+                              </button>
+                              <button
+                                type="button"
+                                className="action-btn secondary"
+                                onClick={() => navigate(`/game/${savedGameId}/review`)}
+                              >
+                                ★ Review Game
+                              </button>
+                            </>
                           )}
                           <button
                             type="button"

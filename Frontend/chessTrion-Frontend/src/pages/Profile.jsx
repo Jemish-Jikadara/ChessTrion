@@ -722,6 +722,9 @@ const Profile = () => {
           min-width: 760px;
         }
 
+        .mobile-only { display: none; }
+        .mobile-date-only { display: none; }
+
         .profile-body table {
           width: 100%;
           border-collapse: collapse;
@@ -816,6 +819,8 @@ const Profile = () => {
           font-weight: 700;
           white-space: nowrap;
         }
+
+        .game-result-mobile { display: none; }
 
         .game-played {
           color: #C0C7D9;
@@ -1130,6 +1135,153 @@ const Profile = () => {
           }
           .profile-username { font-size: 1.5rem; }
         }
+
+        @media (max-width: 640px) {
+          #games .table-wrap {
+            width: 100%;
+            overflow: visible;
+          }
+
+          .games-table,
+          .profile-body .games-table tbody {
+            min-width: 0;
+            width: 100%;
+          }
+
+          .profile-body .games-table thead { display: none; }
+          .profile-body .games-table,
+          .profile-body .games-table tbody {
+            display: block;
+          }
+
+          .profile-body .games-table tr[data-game-row="true"] {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1px;
+            padding: 10px;
+            border-bottom: 1px solid rgba(148,163,184,0.2);
+          }
+
+          .profile-body .games-table tr[data-game-row="true"] td {
+            display: flex;
+            min-width: 0;
+            flex-direction: column;
+            justify-content: center;
+            gap: 4px;
+            padding: 8px 6px;
+            border: 0;
+            background: transparent;
+            font-size: 11px;
+          }
+
+          .profile-body .games-table tr[data-game-row="true"] td::before {
+            content: attr(data-label);
+            color: #8C95AE;
+            font-family: var(--h-font-tech);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+          }
+
+          .profile-body .games-table tr[data-game-row="true"] .mobile-opponent-cell {
+            display: flex;
+            grid-column: 1;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: flex-start;
+            gap: 4px;
+            padding: 8px 6px;
+          }
+
+          .profile-body .games-table tr[data-game-row="true"] .mobile-opponent-cell::before {
+            content: attr(data-label);
+          }
+
+          .mobile-only { display: table-cell; }
+          .desktop-player-cell { display: none !important; }
+          .desktop-date-only { display: none !important; }
+          .mobile-date-only { display: inline; }
+
+          .mobile-opponent-details {
+            display: flex;
+            width: 100%;
+            min-width: 0;
+            align-items: center;
+            gap: 6px;
+          }
+          .mobile-opponent-color {
+            display: inline-flex;
+            width: 22px;
+            height: 22px;
+            flex: 0 0 22px;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            border: 1px solid rgba(167,176,202,0.45);
+            border-radius: 5px;
+          }
+
+          .mobile-opponent-white { color: #10131d; background: #F7F8FC; }
+          .mobile-opponent-black { color: #F7F8FC; background: #252a38; }
+          .mobile-opponent-name {
+            overflow: hidden;
+            min-width: 0;
+            flex: 1;
+            color: #fff;
+            font-family: var(--h-font-tech);
+            font-weight: 700;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+
+          .profile-body .games-table .game-mode-cell { min-width: 0; }
+          .profile-body .games-table .game-time-control,
+          .profile-body .games-table .game-mode { font-size: 11px; }
+          .profile-body .games-table .game-played {
+            color: #C0C7D9;
+            font-size: 10px;
+            white-space: normal;
+          }
+
+          .game-result-desktop { display: none; }
+          .game-result-mobile {
+            display: inline-flex;
+            width: fit-content;
+            padding: 3px 7px;
+            border-radius: 4px;
+            font-family: var(--h-font-tech);
+            font-size: 10px;
+            font-weight: 700;
+          }
+          .game-result-win { color: #b6ff3c; background: rgba(182,255,60,0.1); }
+          .game-result-lose { color: #ff6bb0; background: rgba(255,45,149,0.1); }
+          .game-result-draw { color: #d7dcef; background: rgba(167,176,202,0.12); }
+
+          .profile-body .games-table .game-actions {
+            gap: 8px;
+            align-items: flex-start;
+          }
+
+          .profile-body .games-table .btn-watch,
+          .profile-body .games-table .btn-review {
+            display: inline-flex;
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            letter-spacing: 0;
+          }
+
+          .mobile-action-label { display: none; }
+
+          .profile-body .games-table .empty-row {
+            display: block;
+            padding: 18px 12px;
+          }
+        }
       `}</style>
 
       <div className="profile-banner">
@@ -1278,6 +1430,7 @@ const Profile = () => {
                         <tr>
                           <th>White</th>
                           <th>Black</th>
+                          <th className="mobile-only">Opponent</th>
                           <th>Mode</th>
                           <th>Result</th>
                           <th>Moves</th>
@@ -1287,9 +1440,14 @@ const Profile = () => {
                       </thead>
                       <tbody>
                         {(!games || games.length === 0) ? (
-                          <tr><td colSpan="7" className="empty-row">No games yet, go play!</td></tr>
+                          <tr><td colSpan="8" className="empty-row">No games yet, go play!</td></tr>
                         ) : (
                           visibleGames.map((game) => {
+                            const isUserWhite =
+                              (game.whiteUser && String(game.whiteUser._id || game.whiteUser) === String(user._id)) ||
+                              game.whitePlayer === user.username;
+                            const opponentColor = isUserWhite ? 'black' : 'white';
+                            const opponentName = isUserWhite ? game.blackPlayer : game.whitePlayer;
                             const mode = game.timeMode?.toLowerCase();
                             const modeName = mode
                               ? `${mode.charAt(0).toUpperCase()}${mode.slice(1)}`
@@ -1305,11 +1463,23 @@ const Profile = () => {
                                 minute: '2-digit',
                                 hourCycle: 'h23',
                               });
+                            const playedAtDateLabel = Number.isNaN(playedAt.getTime())
+                              ? '—'
+                              : playedAt.toLocaleDateString('en-GB', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              });
                             const result = game.winner === 'white'
                               ? '1–0'
                               : game.winner === 'black'
                                 ? '0–1'
                                 : '½–½';
+                            const profileResult = game.winner === 'draw'
+                              ? 'Draw'
+                              : game.winner === (isUserWhite ? 'white' : 'black')
+                                ? 'Win'
+                                : 'Lose';
 
                             return (
                               <tr
@@ -1325,37 +1495,59 @@ const Profile = () => {
                                   }
                                 }}
                               >
-                                <td className="td-p">
+                                <td className="td-p desktop-player-cell">
                                   <span className="game-player game-player-white">{game.whitePlayer}</span>
                                 </td>
-                                <td className="td-p">
+                                <td className="td-p desktop-player-cell">
                                   <span className="game-player game-player-black">{game.blackPlayer}</span>
                                 </td>
-                                <td className="game-mode-cell">
+                                <td className="mobile-only mobile-opponent-cell" data-label="Opponent">
+                                  <span className="mobile-opponent-details">
+                                    <span
+                                      className={`mobile-opponent-color mobile-opponent-${opponentColor}`}
+                                      role="img"
+                                      aria-label={`${opponentColor} pieces`}
+                                    />
+                                    <span className="mobile-opponent-name">{opponentName}</span>
+                                  </span>
+                                </td>
+                                <td className="game-mode-cell" data-label="Mode">
                                   <span className={`game-mode game-mode-${['rapid', 'blitz', 'bullet'].includes(mode) ? mode : 'other'}`}>
                                     {modeName}
                                   </span>
                                   <span className="game-time-control">{game.timeControl || '—'}</span>
                                 </td>
-                                <td><span className="game-result">{result}</span></td>
-                                <td>{game.totalMoves}</td>
-                                <td><time className="game-played" dateTime={game.createdAt}>{playedAtLabel}</time></td>
-                                <td>
+                                <td data-label="Result">
+                                  <span className="game-result game-result-desktop">{result}</span>
+                                  <span className={`game-result-mobile game-result-${profileResult.toLowerCase()}`}>
+                                    {profileResult}
+                                  </span>
+                                </td>
+                                <td data-label="Moves">{game.totalMoves}</td>
+                                <td data-label="Date">
+                                  <time className="game-played desktop-date-only" dateTime={game.createdAt}>{playedAtLabel}</time>
+                                  <time className="game-played mobile-date-only" dateTime={game.createdAt}>{playedAtDateLabel}</time>
+                                </td>
+                                <td data-label="Replay">
                                   <div className="game-actions">
                                     <Link
                                       to={`/game/${game._id}`}
                                       className="btn-watch"
+                                      aria-label="View game replay"
+                                      title="View game replay"
                                       onClick={(event) => event.stopPropagation()}
                                     >
-                                      ▶ View
+                                      ▶<span className="mobile-action-label"> View</span>
                                     </Link>
-                                    <button
-                                      type="button"
+                                    <Link
+                                      to={`/game/${game._id}/review`}
                                       className="btn-review"
+                                      aria-label="Review game"
+                                      title="Review game"
                                       onClick={(event) => event.stopPropagation()}
                                     >
-                                      ★ Review
-                                    </button>
+                                      ★<span className="mobile-action-label"> Review</span>
+                                    </Link>
                                   </div>
                                 </td>
                               </tr>
