@@ -33,6 +33,9 @@ import LiveGames from './pages/LiveGames';
 import Spectate from './pages/Spectate';
 import Messages from './pages/Messages'
 import AiCoach from './pages/AiCoach';
+import Tournaments from './pages/Tournaments';
+import TournamentDetail from './pages/TournamentDetail';
+import Achievements from './pages/Achievements';
 
 function HomeWrapper() {
   const { user } = useAuth();
@@ -59,6 +62,10 @@ function App() {
             <Route path="terms-of-service" element={<TermsOfService />} />
             <Route path="privacy-policy" element={<PrivacyPolicy />} />
 
+            {/* Public tournament pages — anyone can browse */}
+            <Route path="tournaments" element={<Tournaments />} />
+            <Route path="tournaments/:id" element={<TournamentDetail />} />
+
             <Route element={<PrivateRoute />}>
               <Route path="play" element={<Play />} />
               <Route path="online" element={<Online />} />
@@ -74,6 +81,7 @@ function App() {
               <Route path="watch/:roomId" element={<Spectate />} />
               <Route path="messages" element={<Messages />} />
               <Route path="ai-coach" element={<AiCoach />} />
+              <Route path="achievements" element={<Achievements />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" />} />

@@ -27,7 +27,13 @@ const statisticSchema = new mongoose.Schema({
     bulletGames: { type: Number, default: 0 },
     bulletWins: { type: Number, default: 0 },
     bulletLosses: { type: Number, default: 0 },
-    bulletDraws: { type: Number, default: 0 }
+    bulletDraws: { type: Number, default: 0 },
+        // ── Tournament stats ─────────────────────────
+    tournamentsPlayed: { type: Number, default: 0 },
+    tournamentsWon: { type: Number, default: 0 },
+    goldMedals: { type: Number, default: 0 },
+    silverMedals: { type: Number, default: 0 },
+    bronzeMedals: { type: Number, default: 0 },
 
 }, { timestamps: true });
 

@@ -20,7 +20,14 @@ const friendRoutes = require("./src/routes/friendRoutes");
 const reportRoutes = require("./src/routes/reportRoutes");
 const adminRoutes = require("./src/routes/adminRoutes");
 const aiCoachRoutes = require("./src/routes/aiCoachRoutes");
-const messageRoutes = require("./src/routes/messageRoutes")
+const messageRoutes = require("./src/routes/messageRoutes");
+const tournamentRoutes = require("./src/routes/tournamentRoutes");
+const {
+  processUpcomingTournaments,
+  recoverOnBoot,
+  processNoShows,
+  reportMatchResult,
+} = require("./src/utils/tournamentScheduler");
 const { calculateElo } = require("./src/utils/rating");
 
 const app = express();
@@ -80,6 +87,7 @@ app.use("/", reportRoutes);
 app.use("/", adminRoutes);
 app.use("/", aiCoachRoutes);
 app.use("/", messageRoutes);
+app.use("/", tournamentRoutes);
 
 app.use((req, res) => res.status(404).json({ success: false, message: "Not found" }));
 app.use((err, req, res, next) => {
@@ -117,6 +125,7 @@ function addNotification(userId, payload) {
   return notif;
 }
 app.locals.addNotification = addNotification;
+app.set("io", io);
 
 function isUserPlaying(userId) {
   if (!userId) return false;
@@ -150,6 +159,7 @@ function generateRoomCode() {
 
 function buildGameRoom({ roomId, tc, whitePlayer, blackPlayer }) {
   const totalSeconds = tc.minutes * 60;
+  const isTournamentRoom = roomId.startsWith("tournament-");
   rooms[roomId] = {
     sockets: new Set(),
     moved: false,
@@ -170,12 +180,14 @@ function buildGameRoom({ roomId, tc, whitePlayer, blackPlayer }) {
     timer: null,
   };
 
-  rooms[roomId].firstMoveTimer = setTimeout(() => {
-    if (rooms[roomId] && !rooms[roomId].moved) {
-      io.to(roomId).emit("firstMoveTimeout");
-      clearRoom(roomId);
-    }
-  }, 60000);
+  if (!isTournamentRoom) {
+    rooms[roomId].firstMoveTimer = setTimeout(() => {
+      if (rooms[roomId] && !rooms[roomId].moved) {
+        io.to(roomId).emit("firstMoveTimeout");
+        clearRoom(roomId);
+      }
+    }, 60000);
+  }
 
   rooms[roomId].timer = setInterval(() => {
     const room = rooms[roomId];
@@ -186,14 +198,16 @@ function buildGameRoom({ roomId, tc, whitePlayer, blackPlayer }) {
     room.lastUpdate = now;
     if (room.turn === "w") room.whiteTime -= elapsed;
     else room.blackTime -= elapsed;
+    // ✅ FIX: include roomId in payload so client can filter stale streams
     io.to(roomId).emit("timerUpdate", {
+      roomId,
       whiteTime: room.whiteTime,
       blackTime: room.blackTime,
       turn: room.turn,
     });
     if (room.whiteTime <= 0 || room.blackTime <= 0) {
       clearInterval(room.timer);
-      io.to(roomId).emit("timeOut", { winner: room.whiteTime <= 0 ? "black" : "white" });
+      io.to(roomId).emit("timeOut", { roomId, winner: room.whiteTime <= 0 ? "black" : "white" });
     }
   }, 1000);
 }
@@ -209,24 +223,21 @@ io.on("connection", (socket) => {
     userSockets[userId] = socket.id;
     socket.data.userId = userId;
     socket.data.username = username || "Player";
+    socket.join(`user:${userId}`);
     socket.emit("registered", { userId });
   });
-    // ── MESSAGE BOX: send message ──
-   socket.on("sendDirectMessage", async ({ toUserId, message }) => {
+
+  socket.on("sendDirectMessage", async ({ toUserId, message }) => {
     const fromUserId = socket.data.userId;
     const fromUsername = socket.data.username;
-
     if (!fromUserId || !toUserId || !message?.trim()) return;
-
     try {
       const Message = require("./src/models/Message");
-
       const newMsg = await Message.create({
         sender: fromUserId,
         receiver: toUserId,
         message: message.trim().slice(0, 1000),
       });
-
       const payload = {
         id: newMsg._id,
         sender: fromUserId,
@@ -236,17 +247,11 @@ io.on("connection", (socket) => {
         read: false,
         createdAt: newMsg.createdAt,
       };
-
-      // Send to receiver
       const receiverSocketId = userSockets[toUserId];
       if (receiverSocketId) {
         io.to(receiverSocketId).emit("directMessageReceived", payload);
       }
-
-      // Send back to sender (confirmation)
       socket.emit("directMessageSent", payload);
-
-      // ✅ Add notification for receiver
       addNotification(toUserId, {
         type: "message",
         title: "New Message",
@@ -260,11 +265,9 @@ io.on("connection", (socket) => {
     }
   });
 
-  // ── MESSAGE BOX: mark as read ──
   socket.on("markDirectMessageRead", async ({ fromUserId }) => {
     const myUserId = socket.data.userId;
     if (!myUserId || !fromUserId) return;
-
     try {
       const Message = require("./src/models/Message");
       await Message.updateMany(
@@ -275,11 +278,10 @@ io.on("connection", (socket) => {
       console.error("Mark read error:", err);
     }
   });
-    // ── MESSAGE BOX: get unread count ──
+
   socket.on("getUnreadMessageCount", async () => {
     const myUserId = socket.data.userId;
     if (!myUserId) return;
-
     try {
       const Message = require("./src/models/Message");
       const count = await Message.countDocuments({
@@ -540,11 +542,9 @@ io.on("connection", (socket) => {
       return;
     }
 
-   
     delete customRooms[normalizedCode];
     const roomId = `room-${pending.hostSocketId}-${socket.id}`;
     const tc = pending.timeControl;
-
 
     const hostIsWhite = Math.random() < 0.5;
     const hostColor = hostIsWhite ? "w" : "b";
@@ -568,10 +568,73 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("joinOnlineRoom", ({ roomId }) => {
+  // ✅ FIXED: leave previous room before joining new one
+  socket.on("joinOnlineRoom", async ({ roomId }) => {
+    // ✅ FIX: if this socket was in a different room, leave it first
+    // (prevents stale timerUpdate / opponentMove broadcasts from the old room)
+    const previousRoomId = socketToRoom[socket.id];
+    if (previousRoomId && previousRoomId !== roomId) {
+      socket.leave(previousRoomId);
+      const prevRoom = rooms[previousRoomId];
+      if (prevRoom) {
+        prevRoom.sockets.delete(socket.id);
+      }
+      // Clear the socket's room mapping until we set the new one below
+      delete socketToRoom[socket.id];
+    }
+
     socket.join(roomId);
     socketToRoom[socket.id] = roomId;
-    const room = rooms[roomId];
+
+    let room = rooms[roomId];
+    const isTournamentRoom = roomId && roomId.startsWith("tournament-");
+
+    if (!room && isTournamentRoom) {
+      try {
+        const Tournament = require("./src/models/Tournament");
+        const afterPrefix = roomId.slice("tournament-".length);
+        const tournamentId = afterPrefix.slice(0, 24);
+        const matchId = afterPrefix.slice(25);
+
+        const trn = await Tournament.findById(tournamentId);
+        if (trn && trn.status === "ongoing") {
+          let match = null;
+          for (const round of trn.rounds) {
+            const m = round.matches.find((x) => x.matchId === matchId);
+            if (m) { match = m; break; }
+          }
+          if (match && match.status !== "completed" && match.status !== "abandoned") {
+            const whitePlayer = {
+              id: match.white.toString(),
+              username: match.whiteUsername || "White",
+              rating: 1200,
+            };
+            const blackPlayer = {
+              id: match.black ? match.black.toString() : null,
+              username: match.blackUsername || "Black",
+              rating: 1200,
+            };
+            const wp = trn.players.find((p) => p.user.toString() === whitePlayer.id);
+            const bp = trn.players.find((p) => p.user.toString() === blackPlayer.id);
+            if (wp) whitePlayer.rating = wp.ratingAtEntry || 1200;
+            if (bp) blackPlayer.rating = bp.ratingAtEntry || 1200;
+
+            const tc = {
+              minutes: trn.timeControl.minutes,
+              increment: trn.timeControl.increment,
+              mode: trn.mode,
+              label: trn.timeControl.label,
+            };
+            buildGameRoom({ roomId, tc, whitePlayer, blackPlayer });
+            room = rooms[roomId];
+            console.log(`Tournament room lazily created: ${roomId}`);
+          }
+        }
+      } catch (err) {
+        console.error("Lazy-create tournament room error:", err);
+      }
+    }
+
     if (room) {
       room.sockets.add(socket.id);
       socket.to(roomId).emit("opponentReconnected");
@@ -580,12 +643,33 @@ io.on("connection", (socket) => {
         whiteTime: room.whiteTime,
         blackTime: room.blackTime,
         turn: room.turn,
-        chat: room.chat, 
+        chat: room.chat,
       });
+
+      if (isTournamentRoom && room.sockets.size >= 2) {
+        try {
+          const Tournament = require("./src/models/Tournament");
+          const afterPrefix = roomId.slice("tournament-".length);
+          const tournamentId = afterPrefix.slice(0, 24);
+          const matchId = afterPrefix.slice(25);
+          const trn = await Tournament.findById(tournamentId);
+          if (trn && trn.status === "ongoing") {
+            for (const round of trn.rounds) {
+              const m = round.matches.find((x) => x.matchId === matchId);
+              if (m && m.status === "ready") {
+                m.status = "in_progress";
+                await trn.save();
+                break;
+              }
+            }
+          }
+        } catch (err) {
+          console.error("Mark tournament match in_progress error:", err);
+        }
+      }
     }
   });
 
-  // ── SPECTATOR: join ──
   socket.on("joinAsSpectator", ({ roomId }) => {
     const room = rooms[roomId];
     if (!room) {
@@ -611,7 +695,6 @@ io.on("connection", (socket) => {
     io.to(roomId).emit("spectatorCountUpdate", { count: room.spectators.size });
   });
 
-  // ── SPECTATOR: leave ──
   socket.on("leaveSpectator", ({ roomId }) => {
     const room = rooms[roomId];
     if (room && room.spectators) {
@@ -627,8 +710,10 @@ io.on("connection", (socket) => {
     room.moves.push(move);
     if (!room.moved) {
       room.moved = true;
-      clearTimeout(room.firstMoveTimer);
-      room.firstMoveTimer = null;
+      if (room.firstMoveTimer) {
+        clearTimeout(room.firstMoveTimer);
+        room.firstMoveTimer = null;
+      }
     }
     const now = Date.now();
     const elapsed = Math.floor((now - room.lastUpdate) / 1000);
@@ -642,7 +727,9 @@ io.on("connection", (socket) => {
     room.turn = room.turn === "w" ? "b" : "w";
     room.lastUpdate = now;
     socket.to(roomId).emit("opponentMove", move);
+    // ✅ include roomId in payload
     io.to(roomId).emit("timerUpdate", {
+      roomId,
       whiteTime: room.whiteTime,
       blackTime: room.blackTime,
       turn: room.turn,
@@ -675,11 +762,9 @@ io.on("connection", (socket) => {
       timestamp: Date.now(),
     };
     globalChat.push(chatMsg);
-
     if (globalChat.length > GLOBAL_CHAT_LIMIT) {
       globalChat.shift();
     }
-
     io.emit("globalMessage", chatMsg);
   });
 
@@ -688,6 +773,15 @@ io.on("connection", (socket) => {
   socket.on("acceptDraw", ({ roomId }) => { socket.to(roomId).emit("drawAccepted"); clearRoom(roomId); });
   socket.on("declineDraw", ({ roomId }) => { socket.to(roomId).emit("drawDeclined"); });
   socket.on("abortGame", ({ roomId }) => { socket.to(roomId).emit("gameAborted"); clearRoom(roomId); });
+
+  socket.on("tournament:join", ({ tournamentId }) => {
+    if (!tournamentId) return;
+    socket.join(`tournament:${tournamentId}`);
+  });
+  socket.on("tournament:leave", ({ tournamentId }) => {
+    if (!tournamentId) return;
+    socket.leave(`tournament:${tournamentId}`);
+  });
 
   socket.on("disconnect", () => {
     for (const code of Object.keys(customRooms)) {
@@ -717,8 +811,9 @@ io.on("connection", (socket) => {
   });
 });
 
-function clearRoom(roomId) {
+async function clearRoom(roomId) {
   if (rooms[roomId]) {
+    const isTournamentRoom = roomId.startsWith("tournament-");
     clearInterval(rooms[roomId].timer);
     if (rooms[roomId].firstMoveTimer) clearTimeout(rooms[roomId].firstMoveTimer);
     if (rooms[roomId].spectators) {
@@ -731,8 +826,43 @@ function clearRoom(roomId) {
       }
     }
     delete rooms[roomId];
+
+    if (isTournamentRoom) {
+      try {
+        const afterPrefix = roomId.slice("tournament-".length);
+        const tournamentId = afterPrefix.slice(0, 24);
+        const matchId = afterPrefix.slice(25);
+        const Tournament = require("./src/models/Tournament");
+        const trn = await Tournament.findById(tournamentId);
+        if (trn && trn.status === "ongoing") {
+          let alreadyDone = false;
+          for (const round of trn.rounds) {
+            const m = round.matches.find((x) => x.matchId === matchId);
+            if (m && (m.status === "completed" || m.status === "abandoned")) {
+              alreadyDone = true;
+              break;
+            }
+          }
+          if (!alreadyDone) {
+            await reportMatchResult(tournamentId, matchId, "draw", roomId, io, addNotification);
+          }
+        }
+      } catch (err) {
+        console.error("clearRoom tournament report error:", err);
+      }
+    }
   }
 }
+
+// ✅ Export clearRoom so tournamentScheduler can clean up rooms after match reports
+module.exports = { clearRoom, rooms };
+
+recoverOnBoot().then(() => {
+  setInterval(() => {
+    processUpcomingTournaments(io, addNotification);
+    processNoShows(io, addNotification);
+  }, 30000);
+});
 
 server.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);

@@ -15,7 +15,10 @@ async function saveGame(req, res) {
             timeControl,
             increment,
             totalMoves,
-            moves
+            moves,
+            tournamentId,
+            matchId,
+            round
         } = req.body;
 
         let { whiteUser, blackUser, whitePlayer, blackPlayer, winner } = req.body;
@@ -46,7 +49,10 @@ async function saveGame(req, res) {
             timeMode,
             timeControl,
             increment,
-            totalMoves
+            totalMoves,
+            tournamentId: tournamentId || null,
+            matchId: matchId || null,
+            round: round || null
         });
 
         await GameMove.create({
@@ -54,7 +60,19 @@ async function saveGame(req, res) {
             moves: Array.isArray(moves) ? moves : []
         });
 
-        if (whiteUser && blackUser && String(whiteUser) !== String(blackUser)) {
+        // ── Skip ratings for unrated tournaments ─────
+        let skipRating = false;
+        if (tournamentId) {
+            try {
+                const Tournament = require("../models/Tournament");
+                const trn = await Tournament.findById(tournamentId);
+                if (trn && trn.rated === false) skipRating = true;
+            } catch (trnLookupErr) {
+                console.error("Tournament lookup error:", trnLookupErr);
+            }
+        }
+
+        if (!skipRating && whiteUser && blackUser && String(whiteUser) !== String(blackUser)) {
             try {
                 await updateRatings(whiteUser, blackUser, winner, timeMode);
 
@@ -71,6 +89,23 @@ async function saveGame(req, res) {
                 }
             } catch (ratingErr) {
                 console.error("Error updating ratings:", ratingErr);
+            }
+        }
+
+        // ── Report tournament match result ───────────
+        if (tournamentId && matchId) {
+            try {
+                const { reportMatchResult } = require("../utils/tournamentScheduler");
+                await reportMatchResult(
+                    tournamentId,
+                    matchId,
+                    winner,
+                    gameId,
+                    req.app.get("io"),
+                    req.app.locals.addNotification
+                );
+            } catch (trnErr) {
+                console.error("Tournament reportMatchResult error:", trnErr);
             }
         }
 

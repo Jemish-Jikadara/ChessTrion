@@ -1450,34 +1450,58 @@ useEffect(() => {
         )}
 
         {/* Game Over overlay */}
-        {showGameOver && online.gameOverInfo && (
-          <div className="og-gameover-overlay" id="onlineGameOverModal">
-            <div className="og-gameover-card">
-              <div className="og-gameover-kicker">Game Over</div>
-              <h2 id="onlineGameOverTitle">{online.gameOverInfo.title}</h2>
-              <p id="onlineGameOverMessage">{online.gameOverInfo.message}</p>
-              <div className="og-gameover-btns">
-                <Link to="/play" className="og-gameover-btn primary">
-                  ← Back to Play
-                </Link>
+                {showGameOver && online.gameOverInfo && (() => {
+          // ✅ Detect tournament game from sessionStorage
+          const tournamentId = sessionStorage.getItem("tournamentId");
+          const isTournament = !!tournamentId;
 
-                <Link to="/online" className="og-gameover-btn secondary">
-                  New Match
-                </Link>
+          return (
+            <div className="og-gameover-overlay" id="onlineGameOverModal">
+              <div className="og-gameover-card">
+                <div className="og-gameover-kicker">
+                  {isTournament ? "Tournament Match Over" : "Game Over"}
+                </div>
+                <h2 id="onlineGameOverTitle">{online.gameOverInfo.title}</h2>
+                <p id="onlineGameOverMessage">{online.gameOverInfo.message}</p>
+                <div className="og-gameover-btns">
+                  {isTournament ? (
+                    <Link
+                      to={`/tournaments/${tournamentId}`}
+                      className="og-gameover-btn primary"
+                      onClick={() => {
+                        // Clean up tournament sessionStorage on exit
+                        sessionStorage.removeItem("tournamentId");
+                        sessionStorage.removeItem("tournamentMatchId");
+                        sessionStorage.removeItem("tournamentRound");
+                      }}
+                    >
+                      ← Back to Tournament
+                    </Link>
+                  ) : (
+                    <>
+                      <Link to="/play" className="og-gameover-btn primary">
+                        ← Back to Play
+                      </Link>
+                      <Link to="/online" className="og-gameover-btn secondary">
+                        New Match
+                      </Link>
+                    </>
+                  )}
 
-                {online.savedGameId && (
-                  <button
-                    type="button"
-                    className="og-gameover-btn secondary"
-                    onClick={() => navigate(`/replay/${online.savedGameId}`)}
-                  >
-                    ▶ Replay
-                  </button>
-                )}
+                  {online.savedGameId && (
+                    <button
+                      type="button"
+                      className="og-gameover-btn secondary"
+                      onClick={() => navigate(`/replay/${online.savedGameId}`)}
+                    >
+                      ▶ Replay
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Live Chat Panel */}
         {showChat && !online.gameOver && (

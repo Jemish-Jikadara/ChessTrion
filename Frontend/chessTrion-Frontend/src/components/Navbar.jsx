@@ -10,7 +10,6 @@ const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // ✅ Fetch unread count + listen for new messages
   useEffect(() => {
     if (!user) {
       setUnreadCount(0);
@@ -20,7 +19,6 @@ const Navbar = () => {
     const myId = user.id || user._id;
     const socket = getSocket();
 
-    // Fetch initial unread count
     api
       .get("/api/messages/conversations")
       .then((res) => {
@@ -32,14 +30,12 @@ const Navbar = () => {
       })
       .catch(() => {});
 
-    // Listen for new messages
     const onMessage = (payload) => {
       if (String(payload.receiver) === String(myId)) {
         setUnreadCount((prev) => prev + 1);
       }
     };
 
-    // Listen for read update (when chat is opened)
     const onRead = () => {
       api
         .get("/api/messages/conversations")
@@ -71,7 +67,6 @@ const Navbar = () => {
             ChessTrion
           </Link>
 
-          {/* Desktop Links */}
           <ul className={`cn-nav-links ${isMenuOpen ? "active" : ""}`}>
             <li>
               <Link to="/play" onClick={() => setIsMenuOpen(false)}>
@@ -81,6 +76,11 @@ const Navbar = () => {
             <li>
               <Link to="/online" onClick={() => setIsMenuOpen(false)}>
                 Online
+              </Link>
+            </li>
+            <li>
+              <Link to="/tournaments" onClick={() => setIsMenuOpen(false)}>
+                Tournaments
               </Link>
             </li>
             <li>
@@ -106,16 +106,13 @@ const Navbar = () => {
             )}
           </ul>
 
-          {/* Right Side Actions */}
           <div className="cn-nav-actions">
-            {/* Admin button */}
             {user?.role === "admin" && (
               <Link to="/admin" className="cn-admin-btn" title="Admin Panel">
                 ⚙ Admin
               </Link>
             )}
 
-            {/* ✅ Messages icon with unread badge */}
             {user && (
               <Link
                 to="/messages"
@@ -153,7 +150,6 @@ const Navbar = () => {
               </>
             )}
 
-            {/* Hamburger Icon (Mobile) */}
             <div
               className={`cn-hamburger ${isMenuOpen ? "open" : ""}`}
               onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -437,7 +433,6 @@ const Navbar = () => {
           border-left:0; border-top:0;
         }
 
-        /* HAMBURGER */
         .cn-hamburger{
           display:none;
           flex-direction:column;
@@ -467,7 +462,6 @@ const Navbar = () => {
           transform:translateY(-8px) rotate(-45deg);
         }
 
-        /* Messages button */
         .cn-messages-btn {
           width: 38px;
           height: 38px;
@@ -487,7 +481,6 @@ const Navbar = () => {
           transform: translateY(-2px);
         }
 
-        /* ✅ Unread badge */
         .cn-msg-badge {
           position: absolute;
           top: -6px;

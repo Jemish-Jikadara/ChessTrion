@@ -3,8 +3,6 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 
-
-
 const pageStyles = `
 @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Orbitron:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap');
 
@@ -54,7 +52,6 @@ const pageStyles = `
 .h-page > *{ position:relative; z-index:1; }
 .h-page *{ box-sizing:border-box; }
 
-/* EYEBROW */
 .cm2-eyebrow{
   display:inline-flex;
   align-items:center;
@@ -71,7 +68,6 @@ const pageStyles = `
 .cm2-eyebrow::before{ content:'['; color:#a8f8ff; font-family:'Orbitron'; font-weight:900; }
 .cm2-eyebrow::after{ content:']'; color:#a8f8ff; font-family:'Orbitron'; font-weight:900; }
 
-/* BUTTON */
 .cm2-btn{
   display:inline-flex;
   align-items:center;
@@ -134,7 +130,6 @@ const pageStyles = `
 .cm2-corners::before{ top:3px; left:3px; border-right:0; border-bottom:0; }
 .cm2-corners::after{ bottom:3px; right:3px; border-left:0; border-top:0; }
 
-/* LOGIN WRAP + CARD */
 .login-wrap{
   flex:1;
   display:flex;
@@ -226,7 +221,6 @@ const pageStyles = `
   line-height:1.7;
 }
 
-/* ALERTS */
 .login-alert{
   padding:12px 16px;
   border-radius:6px;
@@ -249,7 +243,6 @@ const pageStyles = `
   box-shadow:inset 0 0 14px rgba(182,255,60,.1);
 }
 
-/* RESEND BOX */
 .resend-box{
   margin-top:-10px;
   margin-bottom:22px;
@@ -300,7 +293,6 @@ const pageStyles = `
   font-weight:500 !important;
 }
 
-/* FORM */
 .login-form{
   display:flex;
   flex-direction:column;
@@ -383,25 +375,39 @@ const pageStyles = `
 `;
 
 const Login = () => {
- const navigate = useNavigate();
+  const navigate = useNavigate();
   const location = useLocation();
   const { login, checkAuth } = useAuth();
-  // ✅ Google token handling
+
+  // ✅ Bug 5: read ?redirect= from URL (set by TournamentDetail when user
+  // is not logged in and clicks Join Tournament on a shared tournament link)
+  const redirectTarget = (() => {
+    const params = new URLSearchParams(location.search);
+    const r = params.get("redirect");
+    return r ? decodeURIComponent(r) : null;
+  })();
+
+  const goAfterLogin = (fallback = "/profile") => {
+    navigate(redirectTarget || fallback, { replace: true });
+  };
+
+  // ✅ Google token handling — also honor ?redirect=
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const token = params.get('token');
-    const error = params.get('error');
+    const token = params.get("token");
+    const error = params.get("error");
 
     if (token) {
-      localStorage.setItem('authToken', token);
+      localStorage.setItem("authToken", token);
       checkAuth?.();
-      navigate('/profile', { replace: true });
+      goAfterLogin();
       return;
     }
 
-    if (error === 'google_failed') {
-      console.error('Google login failed');
+    if (error === "google_failed") {
+      console.error("Google login failed");
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search, navigate, checkAuth]);
 
   const [formData, setFormData] = useState({
@@ -413,7 +419,6 @@ const Login = () => {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Email verification states
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [resendLoading, setResendLoading] = useState(false);
   const [resendMsg, setResendMsg] = useState('');
@@ -448,8 +453,7 @@ const Login = () => {
       const data = await login(formData.email, formData.password);
 
       if (data.needsProfileSetup) {
-        // Email send first 
-        if(data.email){
+        if (data.email) {
           localStorage.setItem('verifiedEmail', data.email);
         }
         setSuccess("Almost there — let's finish setting up your profile.");
@@ -458,7 +462,7 @@ const Login = () => {
       }
 
       setSuccess('Login successful!');
-      setTimeout(() => navigate('/profile'), 600);
+      setTimeout(() => goAfterLogin('/profile'), 600);
     } catch (err) {
       const data = err?.response?.data;
 
@@ -485,6 +489,19 @@ const Login = () => {
             <p className="login-sub">
               Login to continue your chess journey and save your match history.
             </p>
+
+            {redirectTarget && (
+              <div
+                className="login-alert"
+                style={{
+                  background: "rgba(0,229,255,.06)",
+                  border: "1px solid rgba(0,229,255,.35)",
+                  color: "#00e5ff",
+                }}
+              >
+                Login to continue → you'll be taken back automatically.
+              </div>
+            )}
 
             {error && (
               <div className="login-alert login-alert-error">{error}</div>
@@ -546,33 +563,33 @@ const Login = () => {
               New to ChessTrion? <Link to="/register">Create account</Link>
             </p>
             <a
-  href={`${import.meta.env.VITE_API_URL || 'https://chesstrion-backend.onrender.com'}/auth/google`}
-  className="google-btn"
-  style={{
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '10px',
-    width: '100%',
-    padding: '13px 16px',
-    marginTop: '16px',
-    background: 'rgba(255,255,255,0.06)',
-    border: '1px solid rgba(255,255,255,0.15)',
-    borderRadius: '6px',
-    color: '#fff',
-    textDecoration: 'none',
-    fontWeight: '600',
-    fontSize: '14px',
-    transition: 'all 0.2s ease',
-  }}
->
-  <img
-    src="https://www.google.com/favicon.ico"
-    alt="Google"
-    style={{ width: '18px', height: '18px' }}
-  />
-  Sign in with Google
-</a>
+              href={`${import.meta.env.VITE_API_URL || 'https://chesstrion-backend.onrender.com'}/auth/google`}
+              className="google-btn"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '10px',
+                width: '100%',
+                padding: '13px 16px',
+                marginTop: '16px',
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.15)',
+                borderRadius: '6px',
+                color: '#fff',
+                textDecoration: 'none',
+                fontWeight: '600',
+                fontSize: '14px',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              <img
+                src="https://www.google.com/favicon.ico"
+                alt="Google"
+                style={{ width: '18px', height: '18px' }}
+              />
+              Sign in with Google
+            </a>
           </div>
         </div>
       </main>

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { PieceSetPreview } from '../components/ChessBoard';
+import Achievements from './Achievements';
 
 const THEMES = {
   classic: ['#f0d9b5', '#b58863'],
@@ -35,6 +36,9 @@ const Profile = () => {
   const [loadingAllGames, setLoadingAllGames] = useState(false);
   const [gamesError, setGamesError] = useState('');
   const [gamePage, setGamePage] = useState(0);
+
+  // ✅ New: tab state for Overview / Games / Achievements
+  const [activeTab, setActiveTab] = useState('overview');
 
   useEffect(() => {
     let mounted = true;
@@ -368,6 +372,10 @@ const Profile = () => {
           text-decoration: none;
           letter-spacing: 0.18em;
           text-transform: uppercase;
+          background: none;
+          border-left: 0;
+          border-right: 0;
+          border-top: 0;
         }
 
         .tab.active {
@@ -490,7 +498,6 @@ const Profile = () => {
           .profile-body { grid-template-columns: 1fr; }
         }
 
-        /* Section title */
         .sec-title {
           font-family: var(--h-font-display);
           font-size: 13px;
@@ -1059,6 +1066,15 @@ const Profile = () => {
         .mb-sq { aspect-ratio: 1; }
 
         /* =========================================================
+           ACHIEVEMENTS TAB WRAPPER
+           ========================================================= */
+        .achievements-panel {
+          max-width: 1100px;
+          margin: 0 auto;
+          padding: 32px 24px 80px;
+        }
+
+        /* =========================================================
            RESPONSIVE
            ========================================================= */
         @media (max-width: 768px) {
@@ -1153,274 +1169,309 @@ const Profile = () => {
           {user.bio && <p className="profile-bio">{user.bio}</p>}
 
           <div className="profile-tabs">
-            <a className="tab active" href="#overview">Overview</a>
-            <a className="tab" href="#games">Games</a>
+            <button
+              type="button"
+              className={`tab ${activeTab === 'overview' ? 'active' : ''}`}
+              onClick={() => setActiveTab('overview')}
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              className={`tab ${activeTab === 'games' ? 'active' : ''}`}
+              onClick={() => setActiveTab('games')}
+            >
+              Games
+            </button>
+            <button
+              type="button"
+              className={`tab ${activeTab === 'achievements' ? 'active' : ''}`}
+              onClick={() => setActiveTab('achievements')}
+            >
+              Achievements
+            </button>
             <Link className="tab" to="/friends">Friends</Link>
             <Link className="tab" to="/profile/status">Status</Link>
           </div>
         </div>
       </div>
 
-      <main id="overview">
-        <div className="profile-body">
-          <div>
-            <div className="sec-title" style={{ marginBottom: '14px' }}>Ratings</div>
-            <div className="ratings-grid">
-              <div className="rating-card rc-1">
-                <div className="rc-icon">◆ Rapid</div>
-                <div className="rc-mode">Rapid</div>
-                <div className="rc-val brass">{user.rapidRating || 1200}</div>
-                <div className="rc-sub">Rating</div>
-              </div>
-              <div className="rating-card rc-2">
-                <div className="rc-icon">◆ Blitz</div>
-                <div className="rc-mode">Blitz</div>
-                <div className="rc-val sage">{user.blitzRating || 1200}</div>
-                <div className="rc-sub">Rating</div>
-              </div>
-              <div className="rating-card rc-3">
-                <div className="rc-icon">◆ Bullet</div>
-                <div className="rc-mode">Bullet</div>
-                <div className="rc-val rust">{user.bulletRating || 1200}</div>
-                <div className="rc-sub">Rating</div>
-              </div>
-            </div>
+      {/* ✅ Achievements tab: standalone panel */}
+      {activeTab === 'achievements' && (
+        <div className="achievements-panel">
+          <Achievements />
+        </div>
+      )}
 
-            <div className="stats-row">
-              <div className="stat-box">
-                <div className="sb-val green">{user.wins || 0}</div>
-                <div className="sb-label">Wins</div>
-              </div>
-              <div className="stat-box">
-                <div className="sb-val red">{user.losses || 0}</div>
-                <div className="sb-label">Losses</div>
-              </div>
-              <div className="stat-box">
-                <div className="sb-val gray">{user.draws || 0}</div>
-                <div className="sb-label">Draws</div>
-              </div>
-            </div>
+      {/* ✅ Overview / Games: original layout (shown unless Achievements is active) */}
+      {activeTab !== 'achievements' && (
+        <main id="overview">
+          <div className="profile-body">
+            <div>
+              {activeTab === 'overview' && (
+                <>
+                  <div className="sec-title" style={{ marginBottom: '14px' }}>Ratings</div>
+                  <div className="ratings-grid">
+                    <div className="rating-card rc-1">
+                      <div className="rc-icon">◆ Rapid</div>
+                      <div className="rc-mode">Rapid</div>
+                      <div className="rc-val brass">{user.rapidRating || 1200}</div>
+                      <div className="rc-sub">Rating</div>
+                    </div>
+                    <div className="rating-card rc-2">
+                      <div className="rc-icon">◆ Blitz</div>
+                      <div className="rc-mode">Blitz</div>
+                      <div className="rc-val sage">{user.blitzRating || 1200}</div>
+                      <div className="rc-sub">Rating</div>
+                    </div>
+                    <div className="rating-card rc-3">
+                      <div className="rc-icon">◆ Bullet</div>
+                      <div className="rc-mode">Bullet</div>
+                      <div className="rc-val rust">{user.bulletRating || 1200}</div>
+                      <div className="rc-sub">Rating</div>
+                    </div>
+                  </div>
 
-            <div id="games">
-              <div className="sec-title">
-                <span>
-                  {showAllGames ? 'All Games' : 'Recent Games'}
-                  <small className="games-total">
-                    {showAllGames
-                      ? `${orderedGames.length} total`
-                      : `${user.gamesPlayed ?? orderedGames.length} total`}
-                  </small>
-                </span>
-
-                {games.length > 5 && (
-                  <button
-                    type="button"
-                    onClick={handleToggleAllGames}
-                    disabled={loadingAllGames}
-                  >
-                    {loadingAllGames ? 'Loading...' : showAllGames ? '← Show Less' : 'Show All →'}
-                  </button>
-                )}
-              </div>
-              {gamesError && <p role="alert" style={{ color: 'var(--h-pink-2)', margin: '-8px 0 12px' }}>{gamesError}</p>}
-              <div className="table-wrap">
-                <table className="games-table">
-                  <thead>
-                    <tr>
-                      <th>White</th>
-                      <th>Black</th>
-                      <th>Mode</th>
-                      <th>Result</th>
-                      <th>Moves</th>
-                      <th>Played</th>
-                      <th>Replay</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(!games || games.length === 0) ? (
-                      <tr><td colSpan="7" className="empty-row">No games yet, go play!</td></tr>
-                    ) : (
-                      visibleGames.map((game) => {
-                        const mode = game.timeMode?.toLowerCase();
-                        const modeName = mode
-                          ? `${mode.charAt(0).toUpperCase()}${mode.slice(1)}`
-                          : '—';
-                        const playedAt = new Date(game.createdAt);
-                        const playedAtLabel = Number.isNaN(playedAt.getTime())
-                          ? '—'
-                          : playedAt.toLocaleString('en-GB', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hourCycle: 'h23',
-                          });
-                        const result = game.winner === 'white'
-                          ? '1–0'
-                          : game.winner === 'black'
-                            ? '0–1'
-                            : '½–½';
-
-                        return (
-                          <tr
-                            key={game._id}
-                            data-game-row="true"
-                            tabIndex={0}
-                            aria-label={`Open replay: ${game.whitePlayer} versus ${game.blackPlayer}`}
-                            onClick={() => navigate(`/game/${game._id}`)}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault();
-                                navigate(`/game/${game._id}`);
-                              }
-                            }}
-                          >
-                            <td className="td-p">
-                              <span className="game-player game-player-white">{game.whitePlayer}</span>
-                            </td>
-                            <td className="td-p">
-                              <span className="game-player game-player-black">{game.blackPlayer}</span>
-                            </td>
-                            <td className="game-mode-cell">
-                              <span className={`game-mode game-mode-${['rapid', 'blitz', 'bullet'].includes(mode) ? mode : 'other'}`}>
-                                {modeName}
-                              </span>
-                              <span className="game-time-control">{game.timeControl || '—'}</span>
-                            </td>
-                            <td><span className="game-result">{result}</span></td>
-                            <td>{game.totalMoves}</td>
-                            <td><time className="game-played" dateTime={game.createdAt}>{playedAtLabel}</time></td>
-                            <td>
-                              <div className="game-actions">
-                                <Link
-                                  to={`/game/${game._id}`}
-                                  className="btn-watch"
-                                  onClick={(event) => event.stopPropagation()}
-                                >
-                                  ▶ View
-                                </Link>
-                                <button
-                                  type="button"
-                                  className="btn-review"
-                                  onClick={(event) => event.stopPropagation()}
-                                >
-                                  ★ Review
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              {showAllGames && totalGamePages > 0 && (
-                <nav className="games-pagination" aria-label="Game history pagination">
-                  <button
-                    type="button"
-                    onClick={() => setGamePage((page) => page - 1)}
-                    disabled={gamePage === 0}
-                    aria-label="Previous games"
-                  >
-                    ←
-                  </button>
-                  <span aria-live="polite">
-                    {pageStart + 1}–{pageEnd} of {orderedGames.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setGamePage((page) => page + 1)}
-                    disabled={gamePage >= totalGamePages - 1}
-                    aria-label="Next games"
-                  >
-                    →
-                  </button>
-                </nav>
+                  <div className="stats-row">
+                    <div className="stat-box">
+                      <div className="sb-val green">{user.wins || 0}</div>
+                      <div className="sb-label">Wins</div>
+                    </div>
+                    <div className="stat-box">
+                      <div className="sb-val red">{user.losses || 0}</div>
+                      <div className="sb-label">Losses</div>
+                    </div>
+                    <div className="stat-box">
+                      <div className="sb-val gray">{user.draws || 0}</div>
+                      <div className="sb-label">Draws</div>
+                    </div>
+                  </div>
+                </>
               )}
-            </div>
-          </div>
 
-          <div className="right-col">
-            <div className="side-card">
-              <div className="side-card-title">Account</div>
-              <div className="info-row">
-                <span className="ir-label">Email</span>
-                <span className="ir-value" style={{ color: 'var(--h-muted)', fontSize: '11px' }}>{user.email}</span>
-              </div>
-              <div className="info-row">
-                <span className="ir-label">Role</span>
-                <span className="ir-value">{user.role}</span>
-              </div>
-              <div className="info-row">
-                <span className="ir-label">Total Games</span>
-                <span className="ir-value">{user.gamesPlayed || 0}</span>
-              </div>
-              {user.dateOfBirth && (
-                <div className="info-row">
-                  <span className="ir-label">Birthday</span>
-                  <span className="ir-value">
-                    {new Date(user.dateOfBirth).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                  </span>
+              {(activeTab === 'overview' || activeTab === 'games') && (
+                <div id="games">
+                  <div className="sec-title">
+                    <span>
+                      {showAllGames ? 'All Games' : 'Recent Games'}
+                      <small className="games-total">
+                        {showAllGames
+                          ? `${orderedGames.length} total`
+                          : `${user.gamesPlayed ?? orderedGames.length} total`}
+                      </small>
+                    </span>
+
+                    {games.length > 5 && (
+                      <button
+                        type="button"
+                        onClick={handleToggleAllGames}
+                        disabled={loadingAllGames}
+                      >
+                        {loadingAllGames ? 'Loading...' : showAllGames ? '← Show Less' : 'Show All →'}
+                      </button>
+                    )}
+                  </div>
+                  {gamesError && <p role="alert" style={{ color: 'var(--h-pink-2)', margin: '-8px 0 12px' }}>{gamesError}</p>}
+                  <div className="table-wrap">
+                    <table className="games-table">
+                      <thead>
+                        <tr>
+                          <th>White</th>
+                          <th>Black</th>
+                          <th>Mode</th>
+                          <th>Result</th>
+                          <th>Moves</th>
+                          <th>Played</th>
+                          <th>Replay</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(!games || games.length === 0) ? (
+                          <tr><td colSpan="7" className="empty-row">No games yet, go play!</td></tr>
+                        ) : (
+                          visibleGames.map((game) => {
+                            const mode = game.timeMode?.toLowerCase();
+                            const modeName = mode
+                              ? `${mode.charAt(0).toUpperCase()}${mode.slice(1)}`
+                              : '—';
+                            const playedAt = new Date(game.createdAt);
+                            const playedAtLabel = Number.isNaN(playedAt.getTime())
+                              ? '—'
+                              : playedAt.toLocaleString('en-GB', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hourCycle: 'h23',
+                              });
+                            const result = game.winner === 'white'
+                              ? '1–0'
+                              : game.winner === 'black'
+                                ? '0–1'
+                                : '½–½';
+
+                            return (
+                              <tr
+                                key={game._id}
+                                data-game-row="true"
+                                tabIndex={0}
+                                aria-label={`Open replay: ${game.whitePlayer} versus ${game.blackPlayer}`}
+                                onClick={() => navigate(`/game/${game._id}`)}
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Enter' || event.key === ' ') {
+                                    event.preventDefault();
+                                    navigate(`/game/${game._id}`);
+                                  }
+                                }}
+                              >
+                                <td className="td-p">
+                                  <span className="game-player game-player-white">{game.whitePlayer}</span>
+                                </td>
+                                <td className="td-p">
+                                  <span className="game-player game-player-black">{game.blackPlayer}</span>
+                                </td>
+                                <td className="game-mode-cell">
+                                  <span className={`game-mode game-mode-${['rapid', 'blitz', 'bullet'].includes(mode) ? mode : 'other'}`}>
+                                    {modeName}
+                                  </span>
+                                  <span className="game-time-control">{game.timeControl || '—'}</span>
+                                </td>
+                                <td><span className="game-result">{result}</span></td>
+                                <td>{game.totalMoves}</td>
+                                <td><time className="game-played" dateTime={game.createdAt}>{playedAtLabel}</time></td>
+                                <td>
+                                  <div className="game-actions">
+                                    <Link
+                                      to={`/game/${game._id}`}
+                                      className="btn-watch"
+                                      onClick={(event) => event.stopPropagation()}
+                                    >
+                                      ▶ View
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      className="btn-review"
+                                      onClick={(event) => event.stopPropagation()}
+                                    >
+                                      ★ Review
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  {showAllGames && totalGamePages > 0 && (
+                    <nav className="games-pagination" aria-label="Game history pagination">
+                      <button
+                        type="button"
+                        onClick={() => setGamePage((page) => page - 1)}
+                        disabled={gamePage === 0}
+                        aria-label="Previous games"
+                      >
+                        ←
+                      </button>
+                      <span aria-live="polite">
+                        {pageStart + 1}–{pageEnd} of {orderedGames.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setGamePage((page) => page + 1)}
+                        disabled={gamePage >= totalGamePages - 1}
+                        aria-label="Next games"
+                      >
+                        →
+                      </button>
+                    </nav>
+                  )}
                 </div>
               )}
             </div>
 
-            <div className="side-card">
-              <div className="side-card-title">Board Theme</div>
-              <div className="mini-board">
-                {Array.from({ length: 16 }, (_, i) => (
-                  <div
-                    key={i}
-                    className="mb-sq"
-                    style={{ background: (Math.floor(i / 4) + i) % 2 === 0 ? t[0] : t[1] }}
-                  />
-                ))}
+            <div className="right-col">
+              <div className="side-card">
+                <div className="side-card-title">Account</div>
+                <div className="info-row">
+                  <span className="ir-label">Email</span>
+                  <span className="ir-value" style={{ color: 'var(--h-muted)', fontSize: '11px' }}>{user.email}</span>
+                </div>
+                <div className="info-row">
+                  <span className="ir-label">Role</span>
+                  <span className="ir-value">{user.role}</span>
+                </div>
+                <div className="info-row">
+                  <span className="ir-label">Total Games</span>
+                  <span className="ir-value">{user.gamesPlayed || 0}</span>
+                </div>
+                {user.dateOfBirth && (
+                  <div className="info-row">
+                    <span className="ir-label">Birthday</span>
+                    <span className="ir-value">
+                      {new Date(user.dateOfBirth).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </span>
+                  </div>
+                )}
               </div>
-              <div style={{
-                fontFamily: "'Chakra Petch', sans-serif",
-                fontSize: '11px',
-                color: 'var(--h-muted)',
-                textAlign: 'center',
-                textTransform: 'uppercase',
-                letterSpacing: '0.2em',
-                marginBottom: '12px',
-              }}>
-                {user.boardTheme || 'classic'}
+
+              <div className="side-card">
+                <div className="side-card-title">Board Theme</div>
+                <div className="mini-board">
+                  {Array.from({ length: 16 }, (_, i) => (
+                    <div
+                      key={i}
+                      className="mb-sq"
+                      style={{ background: (Math.floor(i / 4) + i) % 2 === 0 ? t[0] : t[1] }}
+                    />
+                  ))}
+                </div>
+                <div style={{
+                  fontFamily: "'Chakra Petch', sans-serif",
+                  fontSize: '11px',
+                  color: 'var(--h-muted)',
+                  textAlign: 'center',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.2em',
+                  marginBottom: '12px',
+                }}>
+                  {user.boardTheme || 'classic'}
+                </div>
+                <Link to="/settings" style={{
+                  display: 'block',
+                  textAlign: 'center',
+                  fontFamily: "'Chakra Petch', sans-serif",
+                  fontSize: '11px',
+                  color: 'var(--h-cyan)',
+                  textDecoration: 'none',
+                  fontWeight: 700,
+                  letterSpacing: '0.18em',
+                  textTransform: 'uppercase',
+                }}>
+                  Change theme →
+                </Link>
+                <div className="side-card-title" style={{ marginTop: '22px' }}>Piece Style</div>
+                <PieceSetPreview pieceTheme={user.pieceStyle} showLabel />
+                <Link to="/settings?section=pieces" style={{
+                  display: 'block',
+                  textAlign: 'center',
+                  fontFamily: "'Chakra Petch', sans-serif",
+                  fontSize: '11px',
+                  color: 'var(--h-cyan)',
+                  textDecoration: 'none',
+                  fontWeight: 700,
+                  letterSpacing: '0.18em',
+                  textTransform: 'uppercase',
+                }}>
+                  Change piece style →
+                </Link>
               </div>
-              <Link to="/settings" style={{
-                display: 'block',
-                textAlign: 'center',
-                fontFamily: "'Chakra Petch', sans-serif",
-                fontSize: '11px',
-                color: 'var(--h-cyan)',
-                textDecoration: 'none',
-                fontWeight: 700,
-                letterSpacing: '0.18em',
-                textTransform: 'uppercase',
-              }}>
-                Change theme →
-              </Link>
-              <div className="side-card-title" style={{ marginTop: '22px' }}>Piece Style</div>
-              <PieceSetPreview pieceTheme={user.pieceStyle} showLabel />
-              <Link to="/settings?section=pieces" style={{
-                display: 'block',
-                textAlign: 'center',
-                fontFamily: "'Chakra Petch', sans-serif",
-                fontSize: '11px',
-                color: 'var(--h-cyan)',
-                textDecoration: 'none',
-                fontWeight: 700,
-                letterSpacing: '0.18em',
-                textTransform: 'uppercase',
-              }}>
-                Change piece style →
-              </Link>
             </div>
           </div>
-        </div>
-      </main>
+        </main>
+      )}
     </>
   );
 };

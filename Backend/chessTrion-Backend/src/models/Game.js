@@ -49,6 +49,19 @@ const gameSchema = new mongoose.Schema(
       type: Number,
       required: true
     },
+    tournamentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Tournament",
+      default: null
+    },
+    matchId: {
+      type: String,
+      default: null
+    },
+    round: {
+      type: Number,
+      default: null
+    }
   },
   {
     timestamps: true

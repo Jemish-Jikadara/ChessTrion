@@ -95,6 +95,10 @@ export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoun
       case 'disconnect': winner = playerColor === 'w' ? 'white' : 'black'; break;
       default: winner = 'draw';
     }
+     // ✅ Tournament fields (if this match belongs to a tournament)
+    const tournamentId = sessionStorage.getItem('tournamentId');
+    const tournamentMatchId = sessionStorage.getItem('tournamentMatchId');
+    const tournamentRound = sessionStorage.getItem('tournamentRound');
     try {
       await api.post('/api/games', {
         whiteUser: playerColor === 'w' ? user?.id : opponent.id,
@@ -106,7 +110,13 @@ export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoun
         timeControl: `${timeControl.minutes}+${timeControl.increment}`,
         increment: timeControl.increment,
         totalMoves: moveHistory.length, moves: moveHistory,
+        // ✅ pass through if tournament
+        tournamentId: tournamentId || undefined,
+        matchId: tournamentMatchId || undefined,
+        round: tournamentRound ? Number(tournamentRound) : undefined,
       });
+      // Clean up tournament sessionStorage after saving
+     
     } catch (err) { console.error('Failed to save online game:', err); }
   }, [playerColor, opponent, roomId, timeControl, user]);
 
@@ -200,8 +210,16 @@ export default function useOnlineGame({ user, moveSoundsEnabled = user?.moveSoun
       setLegalMoves([]);
     };
 
-    const onTimerUpdate = (data) => { setWhiteTime(Math.max(0, data.whiteTime)); setBlackTime(Math.max(0, data.blackTime)); };
-    const onTimeOut = ({ winner }) => { finish('Time Out', `${winner.charAt(0).toUpperCase() + winner.slice(1)} wins on time!`, 'timeout'); };
+    const onTimerUpdate = (data) => {
+  // ✅ FIX: ignore timer updates from stale rooms (previous round)
+  if (data.roomId && data.roomId !== roomId) return;
+  setWhiteTime(Math.max(0, data.whiteTime));
+  setBlackTime(Math.max(0, data.blackTime));
+};const onTimeOut = ({ roomId: timeoutRoomId, winner }) => {
+  // ✅ FIX: ignore timeouts from stale rooms
+  if (timeoutRoomId && timeoutRoomId !== roomId) return;
+  finish('Time Out', `${winner.charAt(0).toUpperCase() + winner.slice(1)} wins on time!`, 'timeout');
+};
     const onOpponentDisconnected = () => {
       if (gameOverRef.current) return;
       let sec = 30;
