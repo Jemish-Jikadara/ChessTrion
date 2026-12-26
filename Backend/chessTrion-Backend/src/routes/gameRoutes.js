@@ -18,6 +18,8 @@ const {
   getRecentGames,
   getReplay,
   getLeaderboard,
+  requestReview,
+  getReview,
 } = require("../controllers/gameController");
 const { isAuthenticated } = require("../middleware/authMiddleware");
 
@@ -26,6 +28,10 @@ const router = express.Router();
 router.post("/api/games", isAuthenticated, saveGame);
 router.get("/api/games", getRecentGames);
 router.get("/api/games/:id", isAuthenticated, getReplay);
+
+// ✅ Review endpoints
+router.post("/api/games/:id/review", isAuthenticated, requestReview);
+router.get("/api/games/:id/review", isAuthenticated, getReview)
 
 // Public leaderboard — top N + current user's rank (if logged in)
 router.get("/api/leaderboard", getLeaderboard);

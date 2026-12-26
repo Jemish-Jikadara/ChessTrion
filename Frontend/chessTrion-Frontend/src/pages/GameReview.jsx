@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../api/axios';
 import { Chess } from '../lib/chessjs';
@@ -18,6 +18,7 @@ const QUALITY = [
 
 const QUALITY_BY_ID = Object.fromEntries(QUALITY.map((item) => [item.id, item]));
 
+// ... keep all your existing `reviewStyles` string unchanged ...
 const reviewStyles = `
   .review-page {
     min-height: 100vh;
@@ -312,45 +313,74 @@ const reviewStyles = `
   }
 `;
 
-function getCategory(loss, isBestMove, beforeMoverScore, ply) {
-  if (isBestMove) return 'best';
-  if (ply < 12 && loss <= 25) return 'book';
-  if (beforeMoverScore >= 300 && loss >= 150) return 'miss';
-  if (loss <= 5) return 'great';
-  if (loss <= 15) return 'excellent';
-  if (loss <= 35) return 'good';
-  if (loss <= 80) return 'inaccuracy';
-  if (loss <= 180) return 'mistake';
-  return 'blunder';
-}
-
-function moveUci(move) {
-  return `${move.from}${move.to}${move.promotion || ''}`;
-}
-
 const GameReview = () => {
   const { id } = useParams();
   const [game, setGame] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [analysis, setAnalysis] = useState({ status: 'running', evaluations: [], progress: 0, error: '' });
+  const [analysis, setAnalysis] = useState({ status: 'pending', evaluations: [], moves: [], progress: 0, error: '' });
   const [reviewStarted, setReviewStarted] = useState(false);
   const [selectedPly, setSelectedPly] = useState(0);
+  const pollRef = useRef(null);
 
   useEffect(() => {
     let active = true;
     api.get(`/api/games/${id}`)
-      .then(({ data }) => {
-        if (active) setGame(data.game);
-      })
-      .catch(() => {
-        if (active) setLoadError('Unable to load this game. Please return to your profile and try again.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      .then(({ data }) => { if (active) setGame(data.game); })
+      .catch(() => { if (active) setLoadError('Unable to load this game. Please return to your profile and try again.'); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [id]);
+
+  useEffect(() => {
+    if (!game) return undefined;
+    let active = true;
+
+    const startReview = async () => {
+      try {
+        const res = await api.post(`/api/games/${id}/review`);
+        const rv = res.data.review;
+        if (!active) return;
+        setAnalysis({
+          status: rv.status,
+          evaluations: rv.evaluations || [],
+          moves: rv.moves || [],
+          progress: rv.progress || 0,
+          error: rv.error || '',
+        });
+        if (rv.status === 'ready') return;
+
+        // Poll every 2s until done
+        pollRef.current = setInterval(async () => {
+          try {
+            const r = await api.get(`/api/games/${id}/review`);
+            const rv2 = r.data.review;
+            if (!active) return;
+            setAnalysis({
+              status: rv2.status,
+              evaluations: rv2.evaluations || [],
+              moves: rv2.moves || [],
+              progress: rv2.progress || 0,
+              error: rv2.error || '',
+            });
+            if (rv2.status === 'ready' || rv2.status === 'error') {
+              clearInterval(pollRef.current);
+            }
+          } catch (err) {
+            console.error('review poll error', err);
+          }
+        }, 2000);
+      } catch (err) {
+        if (active) setAnalysis({ status: 'error', evaluations: [], moves: [], progress: 0, error: err?.response?.data?.message || 'Review failed to start.' });
+      }
+    };
+    startReview();
+
+    return () => {
+      active = false;
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, [game, id]);
 
   const { positions, moves } = useMemo(() => {
     if (!game) return { positions: [], moves: [] };
@@ -365,128 +395,27 @@ const GameReview = () => {
         if (!move) break;
         moveHistory.push(move);
         positionHistory.push({ fen: chess.fen(), turn: chess.turn() });
-      } catch {
-        break;
-      }
+      } catch { break; }
     }
     return { positions: positionHistory, moves: moveHistory };
   }, [game]);
 
-  useEffect(() => {
-    if (!game || moves.length === 0) return undefined;
-    let active = true;
-    let worker;
-    let currentIndex = 0;
-    let currentDepth = -1;
-    let currentScore = null;
-    const evaluations = [];
-
-    const record = (index, value) => {
-      evaluations[index] = value;
-      if (!active) return;
-      setAnalysis({
-        status: index === positions.length - 1 ? 'ready' : 'running',
-        evaluations: evaluations.slice(0, index + 1),
-        progress: Math.round(((index + 1) / positions.length) * 100),
-        error: '',
-      });
-    };
-
-    const analyzePosition = (index) => {
-      currentIndex = index;
-      currentDepth = -1;
-      currentScore = null;
-      const position = new Chess(positions[index].fen);
-      if (position.in_checkmate() || position.in_stalemate() || position.in_draw()) {
-        record(index, { scoreCp: position.in_checkmate() ? -10000 : 0, bestMove: '' });
-        if (index + 1 < positions.length) analyzePosition(index + 1);
-        return;
-      }
-      worker.postMessage(`position fen ${positions[index].fen}`);
-      worker.postMessage('go movetime 100');
-    };
-
-    const handleMessage = (event) => {
-      const message = typeof event.data === 'string' ? event.data : '';
-      if (message === 'uciok') {
-        worker.postMessage('isready');
-        return;
-      }
-      if (message === 'readyok') {
-        worker.postMessage('ucinewgame');
-        analyzePosition(0);
-        return;
-      }
-      if (message.startsWith('info ')) {
-        const depth = Number(message.match(/\bdepth\s+(\d+)/)?.[1] || 0);
-        const cp = message.match(/\bscore\s+cp\s+(-?\d+)/);
-        const mate = message.match(/\bscore\s+mate\s+(-?\d+)/);
-        if (depth >= currentDepth && (cp || mate)) {
-          currentDepth = depth;
-          currentScore = cp
-            ? Number(cp[1])
-            : Number(mate[1]) > 0 ? 10000 : -10000;
-        }
-        return;
-      }
-      if (!message.startsWith('bestmove ')) return;
-      const best = message.split(/\s+/)[1];
-      record(currentIndex, { scoreCp: currentScore ?? 0, bestMove: best === '(none)' ? '' : best });
-      if (currentIndex + 1 < positions.length) analyzePosition(currentIndex + 1);
-    };
-
-    try {
-      worker = new Worker('/stockfish.js');
-      worker.addEventListener('message', handleMessage);
-      worker.addEventListener('error', () => {
-        if (!active) return;
-        active = false;
-        setAnalysis({
-          status: 'error',
-          evaluations: [],
-          progress: 0,
-          error: 'The local chess engine stopped unexpectedly. Reload the page to retry.',
-        });
-      });
-      worker.postMessage('uci');
-    } catch {
-      queueMicrotask(() => {
-        if (active) {
-          setAnalysis({
-            status: 'error',
-            evaluations: [],
-            progress: 0,
-            error: 'The local chess engine could not start in this browser.',
-          });
-        }
-      });
-    }
-    return () => {
-      active = false;
-      worker?.terminate();
-    };
-  }, [game, moves, positions]);
-
+  // Use server-returned move reviews directly
   const moveReviews = useMemo(() => {
-    if (analysis.status !== 'ready' || analysis.evaluations.length !== positions.length) return [];
-    return moves.map((move, index) => {
-      const before = analysis.evaluations[index];
-      const after = analysis.evaluations[index + 1];
-      const beforeWhite = before.scoreCp * (positions[index].turn === 'w' ? 1 : -1);
-      const afterWhite = after.scoreCp * (positions[index + 1].turn === 'w' ? 1 : -1);
-      const beforeMover = move.color === 'w' ? beforeWhite : -beforeWhite;
-      const afterMover = move.color === 'w' ? afterWhite : -afterWhite;
-      const loss = Math.max(0, beforeMover - afterMover);
+    if (analysis.status !== 'ready') return [];
+    return analysis.moves.map((m, index) => {
+      const move = moves[index] || {};
       return {
         ...move,
-        ply: index,
-        loss,
-        beforeMover,
-        bestMove: before.bestMove,
-        category: getCategory(loss, moveUci(move) === before.bestMove, beforeMover, index),
+        san: m.san,
+        color: m.color,
+        ply: m.ply,
+        loss: m.loss,
+        bestMove: m.bestMove,
+        category: m.category,
       };
     });
-  }, [analysis, moves, positions]);
+  }, [analysis, moves]);
 
   const playerStats = useMemo(() => {
     const createSideStats = () => ({
@@ -511,13 +440,13 @@ const GameReview = () => {
     if (analysis.status !== 'ready' || !analysis.evaluations.length) return '';
     const last = analysis.evaluations.length - 1;
     return analysis.evaluations.map((evaluation, index) => {
-      const whiteScore = evaluation.scoreCp * (positions[index].turn === 'w' ? 1 : -1);
+      const whiteScore = evaluation.scoreCp * (index % 2 === 0 ? 1 : -1);
       const bounded = Math.max(-800, Math.min(800, whiteScore));
       const x = last === 0 ? 0 : (index / last) * 600;
       const y = 70 - (bounded / 800) * 62;
       return `${x},${y}`;
     }).join(' ');
-  }, [analysis, positions]);
+  }, [analysis]);
 
   const selectedMove = moveReviews[selectedPly];
   const selectedFen = selectedMove ? positions[selectedPly + 1]?.fen : positions[0]?.fen;
@@ -531,35 +460,20 @@ const GameReview = () => {
     if (!selectedMove?.bestMove) return 'No engine continuation';
     const chess = new Chess(positions[selectedPly].fen);
     const uci = selectedMove.bestMove;
-    const suggested = chess.move({
-      from: uci.slice(0, 2),
-      to: uci.slice(2, 4),
-      promotion: uci[4] || 'q',
-    });
+    const suggested = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
     return suggested?.san || uci;
   }, [positions, selectedMove, selectedPly]);
 
   if (loading) {
     return <main className="review-page"><style>{reviewStyles}</style><p className="review-state">Loading game review…</p></main>;
   }
-
   if (loadError || !game) {
-    return (
-      <main className="review-page">
-        <style>{reviewStyles}</style>
-        <div className="review-state review-error">
-          <p>{loadError || 'Game not found.'}</p>
-          <Link className="review-back" to="/profile">← Back to profile</Link>
-        </div>
-      </main>
-    );
+    return (<main className="review-page"><style>{reviewStyles}</style><div className="review-state review-error"><p>{loadError || 'Game not found.'}</p><Link className="review-back" to="/profile">← Back to profile</Link></div></main>);
   }
 
   const date = new Date(game.createdAt);
   const dateLabel = Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
-  const winnerName = game.winner === 'white'
-    ? game.whitePlayer
-    : game.winner === 'black' ? game.blackPlayer : '';
+  const winnerName = game.winner === 'white' ? game.whitePlayer : game.winner === 'black' ? game.blackPlayer : '';
   const selectedQuality = selectedMove ? QUALITY_BY_ID[selectedMove.category] : null;
   const summary = game.winner === 'draw'
     ? 'A drawn match. Review the key decisions and turning points.'
@@ -578,22 +492,22 @@ const GameReview = () => {
 
         <section className="review-card" aria-label="Game review summary">
           <p className="review-callout">{summary}</p>
-          {analysis.status === 'running' && moves.length > 0 ? (
+          {analysis.status === 'pending' || analysis.status === 'running' ? (
             <div className="review-chart-empty">
               <div>
-                <strong>Analyzing with Stockfish…</strong>
+                <strong>Analyzing with Stockfish (depth 18)…</strong>
                 <div className="review-progress"><span style={{ width: `${analysis.progress}%` }} /></div>
-                <small>{analysis.progress}% complete</small>
+                <small>{analysis.progress}% complete — this can take 30–90 seconds</small>
               </div>
             </div>
           ) : analysis.status === 'error' ? (
-            <div className="review-chart-empty review-error" role="alert">{analysis.error}</div>
+            <div className="review-chart-empty review-error" role="alert">{analysis.error || 'Analysis failed.'}</div>
           ) : chartPoints ? (
             <svg className="review-chart" viewBox="0 0 600 140" role="img" aria-label="Position evaluation graph">
               <line x1="0" y1="70" x2="600" y2="70" stroke="rgba(168,248,255,.3)" strokeWidth="1" />
               <polyline points={chartPoints} fill="none" stroke="#00e5ff" strokeWidth="3" strokeLinejoin="round" />
               {analysis.evaluations.map((evaluation, index) => {
-                const whiteScore = evaluation.scoreCp * (positions[index].turn === 'w' ? 1 : -1);
+                const whiteScore = evaluation.scoreCp * (index % 2 === 0 ? 1 : -1);
                 const bounded = Math.max(-800, Math.min(800, whiteScore));
                 const cx = analysis.evaluations.length === 1 ? 0 : index / (analysis.evaluations.length - 1) * 600;
                 const cy = 70 - bounded / 800 * 62;
@@ -639,22 +553,13 @@ const GameReview = () => {
             </>
           ) : (
             <p className="review-note">
-              {analysis.error || (moves.length
-                ? 'Move quality and symbols will appear when analysis finishes.'
-                : 'No moves were saved for this game, so it cannot be reviewed.')}
+              {analysis.error || (moves.length ? 'Move quality will appear when analysis finishes.' : 'No moves were saved for this game.')}
             </p>
           )}
         </section>
 
-        <button
-          className="review-start"
-          type="button"
-          disabled={!resultsReady}
-          onClick={() => {
-            setSelectedPly(0);
-            setReviewStarted(true);
-          }}
-        >
+        <button className="review-start" type="button" disabled={!resultsReady}
+          onClick={() => { setSelectedPly(0); setReviewStarted(true); }}>
           Start Review
         </button>
 
@@ -669,80 +574,40 @@ const GameReview = () => {
                   const lightSquare = (row + col) % 2 === 0;
                   const names = { p: 'pawn', r: 'rook', n: 'knight', b: 'bishop', q: 'queen', k: 'king' };
                   return (
-                    <div
-                      className="review-square"
-                      key={square}
-                      style={{
-                        background: highlighted
-                          ? (lightSquare ? 'rgba(0,229,255,.65)' : '#087f91')
-                          : (lightSquare ? '#d9e3ed' : '#52718d'),
-                      }}
-                    >
-                      {piece && (
-                        <img
-                          src={`/images/pieces/${piece.color === 'w' ? 'white' : 'black'}-${names[piece.type]}.png`}
-                          alt=""
-                          draggable={false}
-                        />
-                      )}
+                    <div className="review-square" key={square}
+                      style={{ background: highlighted ? (lightSquare ? 'rgba(0,229,255,.65)' : '#087f91') : (lightSquare ? '#d9e3ed' : '#52718d') }}>
+                      {piece && <img src={`/images/pieces/${piece.color === 'w' ? 'white' : 'black'}-${names[piece.type]}.png`} alt="" draggable={false} />}
                       {square === move.to && selectedQuality && (
-                        <span
-                          className="review-piece-symbol"
-                          style={{ color: selectedQuality.color }}
-                          role="img"
-                          aria-label={`${selectedQuality.label} move`}
-                        >
-                          {selectedQuality.symbol}
-                        </span>
+                        <span className="review-piece-symbol" style={{ color: selectedQuality.color }}
+                          role="img" aria-label={`${selectedQuality.label} move`}>{selectedQuality.symbol}</span>
                       )}
                     </div>
                   );
                 }))}
               </div>
               <div className="review-step-toolbar">
-                <button type="button" disabled={selectedPly === 0} onClick={() => setSelectedPly((ply) => ply - 1)}>
-                  ← Previous
-                </button>
+                <button type="button" disabled={selectedPly === 0} onClick={() => setSelectedPly((ply) => ply - 1)}>← Previous</button>
                 <span className="review-step-label">{selectedPly + 1} / {moveReviews.length}</span>
-                <button
-                  type="button"
-                  disabled={selectedPly >= moveReviews.length - 1}
-                  onClick={() => setSelectedPly((ply) => ply + 1)}
-                >
-                  Next →
-                </button>
+                <button type="button" disabled={selectedPly >= moveReviews.length - 1} onClick={() => setSelectedPly((ply) => ply + 1)}>Next →</button>
               </div>
             </div>
             <div className="review-card">
-              <span className="review-step-label">
-                Move {selectedPly + 1} · {QUALITY_BY_ID[selectedMove.category].label}
-              </span>
+              <span className="review-step-label">Move {selectedPly + 1} · {QUALITY_BY_ID[selectedMove.category].label}</span>
               <h2 className="review-move-title">
-                <span
-                  className="review-move-symbol"
-                  style={{ color: QUALITY_BY_ID[selectedMove.category].color }}
-                  aria-label={QUALITY_BY_ID[selectedMove.category].label}
-                >
-                  {QUALITY_BY_ID[selectedMove.category].symbol}
-                </span>
+                <span className="review-move-symbol" style={{ color: QUALITY_BY_ID[selectedMove.category].color }}
+                  aria-label={QUALITY_BY_ID[selectedMove.category].label}>{QUALITY_BY_ID[selectedMove.category].symbol}</span>
                 <span>{Math.floor(selectedPly / 2) + 1}{selectedMove.color === 'w' ? '.' : '...'} {selectedMove.san}</span>
               </h2>
               <p className="review-note">
                 {selectedMove.color === 'w' ? game.whitePlayer : game.blackPlayer} played this move.
                 Estimated loss: {Math.round(selectedMove.loss)} cp.
               </p>
-              <p className="review-engine-line">
-                Engine suggestion: <strong>{bestMoveText}</strong>
-              </p>
+              <p className="review-engine-line">Engine suggestion: <strong>{bestMoveText}</strong></p>
               <div className="review-move-list">
                 {moveReviews.map((move, index) => (
-                  <button
-                    className={index === selectedPly ? 'active' : ''}
-                    key={`${move.from}-${move.to}-${index}`}
-                    type="button"
-                    onClick={() => setSelectedPly(index)}
-                    aria-current={index === selectedPly ? 'step' : undefined}
-                  >
+                  <button className={index === selectedPly ? 'active' : ''} key={`${move.from}-${move.to}-${index}`}
+                    type="button" onClick={() => setSelectedPly(index)}
+                    aria-current={index === selectedPly ? 'step' : undefined}>
                     <span>{Math.floor(index / 2) + 1}{move.color === 'w' ? '.' : '...'} {move.san}</span>
                     <span className="review-mini-symbol" style={{ color: QUALITY_BY_ID[move.category].color }}>
                       {QUALITY_BY_ID[move.category].symbol}

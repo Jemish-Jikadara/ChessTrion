@@ -5,6 +5,7 @@ const Rating = require("../models/Rating");
 const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const { updateRatings } = require("../utils/rating");
+const { Chess } = require("chess.js")
 
 async function saveGame(req, res) {
     try {
@@ -296,10 +297,164 @@ async function getLeaderboard(req, res) {
         res.status(500).json({ success: false, message: "Failed to load leaderboard." });
     }
 }
+// ── POST /api/games/:id/review — start (or return cached) review ──
+async function requestReview(req, res) {
+  try {
+    const gameId = req.params.id;
+    if (!mongoose.isValidObjectId(gameId)) {
+      return res.status(400).json({ success: false, message: "Invalid game id." });
+    }
+
+    const GameReview = require("../models/GameReview");
+    const existing = await GameReview.findOne({ game: gameId }).lean();
+
+    if (existing) {
+      if (existing.status === "ready") {
+        return res.json({ success: true, review: existing, cached: true });
+      }
+      if (existing.status === "running") {
+        return res.json({ success: true, review: existing, cached: true });
+      }
+      // If status is "error" → retry: delete and recreate below
+      await GameReview.deleteOne({ _id: existing._id });
+    }
+
+    // Create pending review doc
+    const review = await GameReview.create({
+      game: gameId,
+      status: "pending",
+      progress: 0,
+    });
+
+    // Kick off analysis async — don't await on request thread
+    runReviewAsync(gameId, review._id).catch((err) =>
+      console.error("runReviewAsync error:", err)
+    );
+
+    return res.json({ success: true, review, cached: false });
+  } catch (err) {
+    console.error("requestReview error:", err);
+    return res.status(500).json({ success: false, message: "Failed to start review." });
+  }
+}
+
+// ── GET /api/games/:id/review — fetch current review state ──
+async function getReview(req, res) {
+  try {
+    const GameReview = require("../models/GameReview");
+    const review = await GameReview.findOne({ game: req.params.id }).lean();
+    if (!review) {
+      return res.status(404).json({ success: false, message: "No review yet." });
+    }
+    return res.json({ success: true, review });
+  } catch (err) {
+    console.error("getReview error:", err);
+    return res.status(500).json({ success: false, message: "Failed to load review." });
+  }
+}
+
+// ── Background analysis (called by requestReview) ──
+async function runReviewAsync(gameId, reviewId) {
+  const GameReview = require("../models/GameReview");
+  const { analyzePositions, getCategory } = require("../utils/reviewEngine");
+  const { Chess } = require("chess.js");
+
+  try {
+    const game = await Game.findById(gameId).lean();
+    if (!game) throw new Error("Game not found");
+
+    const gameMoves = await GameMove.findOne({ game: gameId }).lean();
+    const moves = gameMoves?.moves || [];
+
+    if (moves.length === 0) {
+      await GameReview.updateOne(
+        { _id: reviewId },
+        { $set: { status: "error", error: "No moves to analyze." } }
+      );
+      return;
+    }
+
+    // Replay moves to build FENs + SAN/UCI records
+    const chess = new Chess();
+    const fens = [chess.fen()];
+    const moveRecords = [];
+
+    for (const san of moves) {
+      const m = chess.move(san);
+      if (!m) break;
+      fens.push(chess.fen());
+      moveRecords.push({
+        ply: moveRecords.length,
+        san: m.san,
+        uci: `${m.from}${m.to}${m.promotion || ""}`,
+        color: m.color,
+      });
+    }
+
+    await GameReview.updateOne(
+      { _id: reviewId },
+      { $set: { status: "running", progress: 5 } }
+    );
+
+    // Analyze every position at depth 18
+    const { evaluations } = await analyzePositions(fens, 18);
+
+    // Classify each move
+    const moveReviews = moveRecords.map((moveRec, index) => {
+      const before = evaluations[index];
+      const after = evaluations[index + 1];
+      // Convert Stockfish (side-to-move POV) to white POV
+      const beforeWhite = before.scoreCp * (index % 2 === 0 ? 1 : -1);
+      const afterWhite = after.scoreCp * ((index + 1) % 2 === 0 ? 1 : -1);
+      // Convert white POV to mover POV
+      const beforeMover = moveRec.color === "w" ? beforeWhite : -beforeWhite;
+      const afterMover = moveRec.color === "w" ? afterWhite : -afterWhite;
+      const loss = Math.max(0, beforeMover - afterMover);
+      const isBest = moveRec.uci === before.bestMove;
+      return {
+        ...moveRec,
+        loss,
+        beforeMover,
+        bestMove: before.bestMove,
+        category: getCategory(loss, isBest, beforeMover, index),
+      };
+    });
+
+    // Accuracy per side
+    const calcAccuracy = (color) => {
+      const losses = moveReviews.filter((m) => m.color === color).map((m) => m.loss);
+      if (!losses.length) return 0;
+      const sum = losses.reduce((s, l) => s + Math.max(0, 100 - Math.sqrt(l) * 3), 0);
+      return Math.round((sum / losses.length) * 10) / 10;
+    };
+
+    await GameReview.updateOne(
+      { _id: reviewId },
+      {
+        $set: {
+          status: "ready",
+          progress: 100,
+          evaluations,
+          moves: moveReviews,
+          whiteAccuracy: calcAccuracy("w"),
+          blackAccuracy: calcAccuracy("b"),
+        },
+      }
+    );
+  } catch (err) {
+    console.error("runReviewAsync failed:", err);
+    await GameReview.updateOne(
+      { _id: reviewId },
+      { $set: { status: "error", error: err.message || "Analysis failed" } }
+    );
+  }
+}
 
 module.exports = {
     saveGame,
     getRecentGames,
     getReplay,
     getLeaderboard,
+    requestReview,
+    getReview,
 };
