@@ -27,6 +27,7 @@ const Tournaments = () => {
   const navigate = useNavigate();
   const [list, setList] = useState([]);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("upcoming");  // ✅ new
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -49,7 +50,9 @@ const Tournaments = () => {
 
   const fetchList = async () => {
     try {
-      const res = await api.get("/api/tournaments", { params: { search } });
+      const res = await api.get("/api/tournaments", {
+        params: { search, status: statusFilter },  // ✅ pass status
+      });
       if (res.data.success) setList(res.data.tournaments || []);
     } catch (err) {
       console.error(err);
@@ -61,9 +64,8 @@ const Tournaments = () => {
   useEffect(() => {
     const delay = setTimeout(fetchList, 300);
     return () => clearTimeout(delay);
-  }, [search]);
+  }, [search, statusFilter]);  // ✅ refetch on tab change
 
-  // Clamp maxPlayers when format changes
   useEffect(() => {
     if (Number(form.maxPlayers) > maxPlayersCap) {
       setForm((f) => ({ ...f, maxPlayers: maxPlayersCap }));
@@ -183,6 +185,29 @@ const Tournaments = () => {
           transform:translateY(-2px);
           box-shadow:0 0 32px rgba(0,229,255,.9);
         }
+
+        /* ✅ NEW: status tabs */
+        .tr-tabs {
+          display:flex; gap:8px; margin-bottom:16px;
+          border-bottom:1px solid rgba(0,229,255,.15);
+        }
+        .tr-tab {
+          padding:10px 18px; border:none; background:transparent;
+          font-family:'Chakra Petch', sans-serif;
+          font-size:11.5px; font-weight:700;
+          letter-spacing:0.14em; text-transform:uppercase;
+          color:#7d8ba8; cursor:pointer;
+          border-bottom:2px solid transparent;
+          transition:all .2s ease;
+          white-space:nowrap;
+        }
+        .tr-tab:hover { color:#00e5ff; }
+        .tr-tab.active {
+          color:#00e5ff;
+          border-bottom-color:#00e5ff;
+          text-shadow:0 0 10px rgba(0,229,255,.6);
+        }
+
         .tr-search {
           width:100%; padding:14px 18px;
           background:rgba(0,229,255,.04);
@@ -413,6 +438,23 @@ const Tournaments = () => {
             )}
           </div>
 
+          {/* ✅ NEW: status tabs */}
+          <div className="tr-tabs">
+            {[
+              { id: "upcoming", label: "Upcoming" },
+              { id: "ongoing", label: "Ongoing" },
+              { id: "completed", label: "Completed" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                className={`tr-tab ${statusFilter === tab.id ? "active" : ""}`}
+                onClick={() => setStatusFilter(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <input
             className="tr-search"
             type="text"
@@ -425,7 +467,7 @@ const Tournaments = () => {
             <div className="tr-empty">Loading tournaments...</div>
           ) : list.length === 0 ? (
             <div className="tr-empty">
-              No active tournaments. Be the first to create one!
+              No {statusFilter} tournaments{search ? ` matching "${search}"` : ""}.
             </div>
           ) : (
             <div className="tr-list">
@@ -447,7 +489,9 @@ const Tournaments = () => {
                         className="tr-pill cyan"
                         style={{ textTransform: "none" }}
                       >
-                        Starts {formatStart(t.startTime)}
+                        {t.status === "completed"
+                          ? `Ended ${formatStart(t.startTime)}`
+                          : `Starts ${formatStart(t.startTime)}`}
                       </span>
                     </div>
                   </div>
