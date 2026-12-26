@@ -319,7 +319,7 @@ async function showProfile(req, res) {
       Friend.findOneAndUpdate(
         { user: userId },
         { $setOnInsert: { user: userId, friends: [], friendRequests: [] } },
-        { new: true, upsert: true }
+        { returnDocument: 'after', upsert: true }
       )
         .populate("friends", "username fullName country profileImage")
         .populate("friendRequests", "username fullName country profileImage")
