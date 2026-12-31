@@ -64,7 +64,7 @@ const Tournaments = () => {
   useEffect(() => {
     const delay = setTimeout(fetchList, 300);
     return () => clearTimeout(delay);
-  }, [search, statusFilter]);  // ✅ refetch on tab change
+  }, [search, statusFilter]);
 
   useEffect(() => {
     if (Number(form.maxPlayers) > maxPlayersCap) {

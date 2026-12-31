@@ -37,6 +37,7 @@ import AiCoach from './pages/AiCoach';
 import Tournaments from './pages/Tournaments';
 import TournamentDetail from './pages/TournamentDetail';
 import Achievements from './pages/Achievements';
+import Puzzles from './pages/Puzzles';
 
 function HomeWrapper() {
   const { user } = useAuth();
@@ -84,6 +85,7 @@ function App() {
               <Route path="messages" element={<Messages />} />
               <Route path="ai-coach" element={<AiCoach />} />
               <Route path="achievements" element={<Achievements />} />
+              <Route path="puzzles" element={<Puzzles />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" />} />

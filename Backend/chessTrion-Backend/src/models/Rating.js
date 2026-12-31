@@ -22,7 +22,12 @@ const ratingSchema = new mongoose.Schema({
 
     rapidHistoryDates: { type: [Date], default: [] },
     blitzHistoryDates: { type: [Date], default: [] },
-    bulletHistoryDates: { type: [Date], default: [] }
+    bulletHistoryDates: { type: [Date], default: [] },
+    // add inside the schema object, after bulletHistoryDates:
+    puzzleRating: { type: Number, default: 1200 },
+    puzzlePeak:   { type: Number, default: 1200 },
+    puzzleHistory:      { type: [Number], default: [1200] },
+    puzzleHistoryDates: { type: [Date],   default: [] }
 
 }, { timestamps: true });
 

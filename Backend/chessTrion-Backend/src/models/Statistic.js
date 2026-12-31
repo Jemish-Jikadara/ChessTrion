@@ -35,6 +35,12 @@ const statisticSchema = new mongoose.Schema({
     silverMedals: { type: Number, default: 0 },
     bronzeMedals: { type: Number, default: 0 },
 
+    puzzleSolved:     { type: Number, default: 0 },
+    puzzleFailed:     { type: Number, default: 0 },
+    puzzleGames:      { type: Number, default: 0 },
+    puzzleStreak:     { type: Number, default: 0 },
+    puzzleBestStreak: { type: Number, default: 0 },
+
 }, { timestamps: true });
 
 module.exports = mongoose.model("Statistic", statisticSchema);

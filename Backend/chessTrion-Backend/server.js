@@ -8,6 +8,7 @@ const session = require("express-session");
 const MongoStore = require("connect-mongo");
 const cloudinary = require("./src/config/cloudinary");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
 
 const connectDB = require("./src/config/db");
 const authRoutes = require("./src/routes/authRoutes");
@@ -22,6 +23,7 @@ const adminRoutes = require("./src/routes/adminRoutes");
 const aiCoachRoutes = require("./src/routes/aiCoachRoutes");
 const messageRoutes = require("./src/routes/messageRoutes");
 const tournamentRoutes = require("./src/routes/tournamentRoutes");
+const puzzleRoutes = require("./src/routes/puzzleRoutes");
 const {
   processUpcomingTournaments,
   recoverOnBoot,
@@ -50,6 +52,7 @@ app.use(express.static(path.join(__dirname, "public")));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use(cookieParser());
 
 app.use(session({
   secret: process.env.SESSION_SECRET || "ChessTrionsecret",
@@ -88,6 +91,7 @@ app.use("/", adminRoutes);
 app.use("/", aiCoachRoutes);
 app.use("/", messageRoutes);
 app.use("/", tournamentRoutes);
+app.use("/", puzzleRoutes);
 
 app.use((req, res) => res.status(404).json({ success: false, message: "Not found" }));
 app.use((err, req, res, next) => {

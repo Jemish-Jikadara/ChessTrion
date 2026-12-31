@@ -78,6 +78,11 @@ const Navbar = () => {
                 Online
               </Link>
             </li>
+                        <li>
+              <Link to="/puzzles" onClick={() => setIsMenuOpen(false)}>
+                Puzzles
+              </Link>
+            </li>
             <li>
               <Link to="/tournaments" onClick={() => setIsMenuOpen(false)}>
                 Tournaments
