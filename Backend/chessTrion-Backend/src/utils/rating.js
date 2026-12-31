@@ -2,159 +2,111 @@ const User = require("../models/User");
 const Rating = require("../models/Rating");
 const Statistic = require("../models/Statistic");
 
-
 function calculateElo(playerRating, opponentRating, result) {
-const K = 20;
-;
+  const K = 20;
+  const expected = 1 / (1 + Math.pow(10, (opponentRating - playerRating) / 400));
 
-    const expected =
-        1 /(1 +Math.pow(10,(opponentRating - playerRating)/400));
+  let score = 0;
+  if (result === "win") score = 1;
+  else if (result === "draw") score = 0.5;
 
-let score = 0;
-    if (result === "win") score = 1;
-    else if (result === "draw") score = 0.5;
-    else score = 0;
-    const newRating = Math.round(
-        playerRating + K * (score - expected)
-    );
-    return newRating;
-}
-async function updateRatings(
-    whiteUserId,
-    blackUserId,
-    winner,
-    mode
-) {
-
-    const white = await User.findById(whiteUserId);
-    const black = await User.findById(blackUserId);
-    const whiteRating = await Rating.findOne({ user: whiteUserId });
-const blackRating = await Rating.findOne({ user: blackUserId });
-
-const whiteStat = await Statistic.findOne({ user: whiteUserId });
-const blackStat = await Statistic.findOne({ user: blackUserId });
-
-    if (!whiteRating ||
-    !blackRating ||
-    !whiteStat ||
-    !blackStat) {
-        console.log("Players not found");
-        return;
-    }
-
-    const ratingField = `${mode}Rating`;
-
-    const whiteOld = whiteRating[ratingField];
-    const blackOld = blackRating[ratingField];
-    const gamesField = `${mode}Games`;
-    const winsField = `${mode}Wins`;
-    const lossesField = `${mode}Losses`;
-    const drawsField = `${mode}Draws`;
-
-    if (winner === "white") {
-
-        whiteRating[ratingField] =
-            calculateElo(whiteOld, blackOld, "win");
-
-        blackRating[ratingField] =
-            calculateElo(blackOld, whiteOld, "lose");
-
-        whiteStat.wins++;
-        blackStat.losses++;
-        whiteStat.gamesPlayed++;
-        blackStat.gamesPlayed++;
-
-        whiteStat[gamesField]++;
-blackStat[gamesField]++;
-
-whiteStat[winsField]++;
-blackStat[lossesField]++;
-
-    }
-
-    else if (winner === "black") {
-
-        blackRating[ratingField] =
-            calculateElo(blackOld, whiteOld, "win");
-
-        whiteRating[ratingField] =
-            calculateElo(whiteOld, blackOld, "lose");
-
-        blackStat.wins++;
-        whiteStat.losses++;
-        whiteStat.gamesPlayed++;
-        blackStat.gamesPlayed++;
-
-        whiteStat[gamesField]++;
-        blackStat[gamesField]++;
-
-        blackStat[winsField]++;
-        whiteStat[lossesField]++;
-
-    }
-
-    else {
-
-        whiteRating[ratingField] =
-            calculateElo(whiteOld, blackOld, "draw");
-
-        blackRating[ratingField] =
-            calculateElo(blackOld, whiteOld, "draw");
-
-        whiteStat.draws++;
-        blackStat.draws++;
-        whiteStat.gamesPlayed++;
-        blackStat.gamesPlayed++;
-
-        whiteStat[gamesField]++;
-        blackStat[gamesField]++;
-
-        whiteStat[drawsField]++;
-        blackStat[drawsField]++;
-
-    }
-    // Update Peak Rating
-
-if (whiteRating[ratingField] > whiteRating[`${mode}Peak`]) {
-    whiteRating[`${mode}Peak`] = whiteRating[ratingField];
+  return Math.round(playerRating + K * (score - expected));
 }
 
-if (blackRating[ratingField] > blackRating[`${mode}Peak`]) {
-    blackRating[`${mode}Peak`] = blackRating[ratingField];
+async function updateRatings(whiteUserId, blackUserId, winner, mode) {
+  const whiteRating = await Rating.findOne({ user: whiteUserId });
+  const blackRating = await Rating.findOne({ user: blackUserId });
+  const whiteStat = await Statistic.findOne({ user: whiteUserId });
+  const blackStat = await Statistic.findOne({ user: blackUserId });
+
+  if (!whiteRating || !blackRating || !whiteStat || !blackStat) {
+    console.log("Players not found");
+    return;
+  }
+
+  const ratingField = `${mode}Rating`;
+  const gamesField = `${mode}Games`;
+  const winsField = `${mode}Wins`;
+  const lossesField = `${mode}Losses`;
+  const drawsField = `${mode}Draws`;
+
+  const whiteOld = whiteRating[ratingField];
+  const blackOld = blackRating[ratingField];
+
+  const whiteResult = winner === "white" ? "win" : winner === "black" ? "lose" : "draw";
+  const blackResult = winner === "black" ? "win" : winner === "white" ? "lose" : "draw";
+
+  whiteRating[ratingField] = calculateElo(whiteOld, blackOld, whiteResult);
+  blackRating[ratingField] = calculateElo(blackOld, whiteOld, blackResult);
+
+  whiteStat.gamesPlayed++;
+  blackStat.gamesPlayed++;
+  whiteStat[gamesField]++;
+  blackStat[gamesField]++;
+
+  if (winner === "white") {
+    whiteStat.wins++;
+    blackStat.losses++;
+    whiteStat[winsField]++;
+    blackStat[lossesField]++;
+  } else if (winner === "black") {
+    blackStat.wins++;
+    whiteStat.losses++;
+    blackStat[winsField]++;
+    whiteStat[lossesField]++;
+  } else {
+    whiteStat.draws++;
+    blackStat.draws++;
+    whiteStat[drawsField]++;
+    blackStat[drawsField]++;
+  }
+
+  const historyDate = new Date();
+  for (const doc of [whiteRating, blackRating]) {
+    if (doc[ratingField] > doc[`${mode}Peak`]) doc[`${mode}Peak`] = doc[ratingField];
+    if (!doc[`${mode}History`]) doc[`${mode}History`] = [];
+    if (!doc[`${mode}HistoryDates`]) doc[`${mode}HistoryDates`] = [];
+    doc[`${mode}History`].push(doc[ratingField]);
+    doc[`${mode}HistoryDates`].push(historyDate);
+  }
+
+  await whiteRating.save();
+  await blackRating.save();
+  await whiteStat.save();
+  await blackStat.save();
+
+  const whiteUser = await User.findById(whiteUserId);
+  const blackUser = await User.findById(blackUserId);
+  console.log(whiteUser.username, whiteOld, "->", whiteRating[ratingField]);
+  console.log(blackUser.username, blackOld, "->", blackRating[ratingField]);
 }
-if (!whiteRating[`${mode}History`]) whiteRating[`${mode}History`] = [];
-if (!blackRating[`${mode}History`]) blackRating[`${mode}History`] = [];
 
-whiteRating[`${mode}History`].push(whiteRating[ratingField]);
-blackRating[`${mode}History`].push(blackRating[ratingField]);
-const historyDate = new Date();
-if (!whiteRating[`${mode}HistoryDates`]) whiteRating[`${mode}HistoryDates`] = [];
-if (!blackRating[`${mode}HistoryDates`]) blackRating[`${mode}HistoryDates`] = [];
-whiteRating[`${mode}HistoryDates`].push(historyDate);
-blackRating[`${mode}HistoryDates`].push(historyDate);
-await whiteRating.save();
-await blackRating.save();
+/**
+ * Update a user's puzzle rating. Solved = win, failed = loss.
+ * Returns { oldRating, newRating, delta, peak }.
+ */
+async function updatePuzzleRating(userId, puzzleRating, solved) {
+  if (!userId) return null;
 
-await whiteStat.save();
-await blackStat.save();
-const whiteUser = await User.findById(whiteUserId);
-const blackUser = await User.findById(blackUserId);
+  let ratingDoc = await Rating.findOne({ user: userId });
+  if (!ratingDoc) ratingDoc = new Rating({ user: userId });
 
-console.log(
-    whiteUser.username,
-    whiteOld,
-    "->",
-    whiteRating[ratingField]
-);
+  const oldRating = ratingDoc.puzzleRating ?? 1200;
+  const newRating = Math.max(
+    100,
+    calculateElo(oldRating, puzzleRating, solved ? "win" : "lose")
+  );
 
-console.log(
-    blackUser.username,
-    blackOld,
-    "->",
-    blackRating[ratingField]
-);
+  ratingDoc.puzzleRating = newRating;
+  if (newRating > (ratingDoc.puzzlePeak ?? 1200)) ratingDoc.puzzlePeak = newRating;
+  if (!ratingDoc.puzzleHistory) ratingDoc.puzzleHistory = [];
+  ratingDoc.puzzleHistory.push(newRating);
+  if (!ratingDoc.puzzleHistoryDates) ratingDoc.puzzleHistoryDates = [];
+  ratingDoc.puzzleHistoryDates.push(new Date());
+
+  await ratingDoc.save();
+
+  return { oldRating, newRating, delta: newRating - oldRating, peak: ratingDoc.puzzlePeak };
 }
-module.exports = {
-    calculateElo,
-    updateRatings
-};
+
+module.exports = { calculateElo, updateRatings, updatePuzzleRating };

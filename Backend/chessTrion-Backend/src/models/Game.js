@@ -16,7 +16,7 @@ const gameSchema = new mongoose.Schema(
     matchId: { type: String, default: null },
     round: { type: Number, default: null },
 
-    // ✅ Source
+    // Source
     source: {
       type: String,
       enum: ["chesstrion", "lichess"],
@@ -32,6 +32,10 @@ const gameSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-gameSchema.index({ source: 1, externalId: 1 }, { unique: true, sparse: true });
+// Unique only for games that really have an externalId
+gameSchema.index(
+  { source: 1, externalId: 1 },
+  { unique: true, partialFilterExpression: { externalId: { $type: "string" } } }
+);
 
 module.exports = mongoose.model("Game", gameSchema);

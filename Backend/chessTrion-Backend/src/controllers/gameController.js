@@ -48,7 +48,7 @@ async function saveGame(req, res) {
         }
 
         const game = await Game.create({
-            gameId: gameId || null,
+            gameId: gameId || undefined,
             whiteUser: whiteUser || undefined,
             blackUser: blackUser || undefined,
             whitePlayer,
