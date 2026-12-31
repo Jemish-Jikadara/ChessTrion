@@ -2,91 +2,40 @@ const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema(
   {
-    // ── Auth ──────────────────────────────────────
-    email: {
-      type: String,
-      required: true,
-      unique: true,
-      trim: true,
-      lowercase: true
-    },
+    email: { type: String, required: true, unique: true, trim: true, lowercase: true },
     resetPasswordToken: String,
     resetPasswordExpires: Date,
 
-    // ── Email Verification ────────────────────────
-    isVerified: {
-      type: Boolean,
-      default: false
-    },
-    verifyEmailToken: {
-      type: String,
-      default: null
-    },
-    verifyEmailExpires: {
-      type: Date,
-      default: null
-    },
-  //   mobile: {
-  //   type: String,
-  //   required: false,
-  //   unique: true,
-  //   trim: true
-  //  },
-    password: {
-      type: String,
-      required: true,
-      minlength: 6
-    },
+    isVerified: { type: Boolean, default: false },
+    verifyEmailToken: { type: String, default: null },
+    verifyEmailExpires: { type: Date, default: null },
 
-    // ── Profile ───────────────────────────────────
+    password: { type: String, required: true, minlength: 6 },
+
     username: {
-      type: String,
-      required: true,
-      trim: true,
-      minlength: 3,
-      maxlength: 24,
-      unique: true
+      type: String, required: true, trim: true,
+      minlength: 3, maxlength: 24, unique: true
     },
-    setupToken: {
-      type: String,
-      default: null
-    },
-    fullName: {
-      type: String,
-      trim: true,
-      maxlength: 50,
-      default: ""
-    },
-    profileImage: {
-      type: String,
-      default: ''
-    },
-    bio: {
-      type: String,
-      trim: true,
-      maxlength: 200,
-      default: ""
-    },
-    country: {
-      type: String,
-      trim: true,
-      default: ""
-    },
-    dateOfBirth: {
-      type: Date,
-      default: null
-    },
-    profileSetup: {
-      type: Boolean,
-      default: false
-    },
+    setupToken: { type: String, default: null },
+    fullName: { type: String, trim: true, maxlength: 50, default: "" },
+    profileImage: { type: String, default: "" },
+    bio: { type: String, trim: true, maxlength: 200, default: "" },
+    country: { type: String, trim: true, default: "" },
+    dateOfBirth: { type: Date, default: null },
+    profileSetup: { type: Boolean, default: false },
 
-    // ── Settings ──────────────────────────────────
-    role: {
-      type: String,
-      enum: ["player", "admin"],
-      default: "player"
+    // ── Lichess link (snapshot — does NOT affect ChessTrion ratings) ──
+    lichessId: { type: String, default: null, index: true, sparse: true },
+    lichessUsername: { type: String, default: null },
+    lichessRatings: {
+      rapid: { type: Number, default: null },
+      blitz: { type: Number, default: null },
+      bullet: { type: Number, default: null },
+      classical: { type: Number, default: null },
+      fetchedAt: { type: Date, default: null },
     },
+    lichessLinkedAt: { type: Date, default: null },
+    role: { type: String, enum: ["player", "admin"], default: "player" },
     boardTheme: {
       type: String,
       enum: [
@@ -108,35 +57,14 @@ const userSchema = new mongoose.Schema(
       ],
       default: "classic"
     },
-    moveSoundsEnabled: {
-      type: Boolean,
-      default: true
-    },
-     multiplePremove: {
-      type: Boolean,
-      default: true
-    },
-     // ── Moderation ────────────────────────────────
-    isSuspended: {
-      type: Boolean,
-      default: false
-    },
-    suspendedUntil: {
-      type: Date,
-      default: null
-    },
-    suspendReason: {
-      type: String,
-      default: ""
-    },
-    isBanned: {
-      type: Boolean,
-      default: false
-    },
-    banReason: {
-      type: String,
-      default: ""
-    },
+    moveSoundsEnabled: { type: Boolean, default: true },
+    multiplePremove: { type: Boolean, default: true },
+
+    isSuspended: { type: Boolean, default: false },
+    suspendedUntil: { type: Date, default: null },
+    suspendReason: { type: String, default: "" },
+    isBanned: { type: Boolean, default: false },
+    banReason: { type: String, default: "" },
   },
   { timestamps: true }
 );

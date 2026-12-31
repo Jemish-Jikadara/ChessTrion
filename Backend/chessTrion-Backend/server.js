@@ -8,6 +8,7 @@ const session = require("express-session");
 const MongoStore = require("connect-mongo");
 const cloudinary = require("./src/config/cloudinary");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
 
 const connectDB = require("./src/config/db");
 const authRoutes = require("./src/routes/authRoutes");
@@ -50,6 +51,7 @@ app.use(express.static(path.join(__dirname, "public")));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use(cookieParser());
 
 app.use(session({
   secret: process.env.SESSION_SECRET || "ChessTrionsecret",

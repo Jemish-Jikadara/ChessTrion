@@ -16,7 +16,7 @@
     "tailwind",
     "mongodb"
   ],
-  "author": "Your Name",
+  "author": "Jemish Jikadara",
   "license": "MIT",
   "dependencies": {
     "@getbrevo/brevo": "^5.0.4",
