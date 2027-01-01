@@ -2,9 +2,9 @@ import axios from 'axios';
 
 const api = axios.create({
   //this is for production
-  // baseURL: 'https://chesstrion-backend.onrender.com',
+  baseURL: 'https://chesstrion-backend.onrender.com',
   //this is for local development
-  baseURL: 'http://localhost:3000',
+  // baseURL: 'http://localhost:3000',
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json'
