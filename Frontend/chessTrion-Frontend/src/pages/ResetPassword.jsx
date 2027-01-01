@@ -15,8 +15,6 @@ const pageStyles = `
   flex-direction:column;
   overflow-x:hidden;
 }
-
-/* Animated grid backdrop */
 .h-page::before{
   content:'';
   position:fixed;
@@ -31,8 +29,6 @@ const pageStyles = `
   z-index:0;
   animation:h-grid 24s linear infinite;
 }
-
-/* Ambient glows */
 .h-page::after{
   content:'';
   position:fixed;
@@ -44,18 +40,13 @@ const pageStyles = `
   pointer-events:none;
   z-index:0;
 }
-
 @keyframes h-grid{
   0%{ background-position:0 0, 0 0; }
   100%{ background-position:52px 52px, 52px 52px; }
 }
-
 .h-page > *{ position:relative; z-index:1; }
 .h-page *{ box-sizing:border-box; }
 
-/* =========================================================
-   BUTTON
-   ========================================================= */
 .cm2-btn{
   display:inline-flex;
   align-items:center;
@@ -77,9 +68,7 @@ const pageStyles = `
   width:100%;
   overflow:hidden;
 }
-
 .cm2-btn:hover{ transform:translateY(-2px); }
-
 .cm2-btn-primary{
   color:#050510;
   background:linear-gradient(90deg, #00e5ff, #a8f8ff);
@@ -88,31 +77,17 @@ const pageStyles = `
     0 0 44px rgba(0,229,255,0.25),
     inset 0 0 10px rgba(255,255,255,0.4);
 }
-
 .cm2-btn-primary:hover{
   box-shadow:
     0 0 30px rgba(0,229,255,0.8),
     0 0 60px rgba(0,229,255,0.4),
     inset 0 0 12px rgba(255,255,255,0.55);
 }
-
-.cm2-btn-primary::after{
-  content:'';
-  position:absolute;
-  inset:0;
-  background:linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
-  transform:translateX(-100%);
-  transition:transform .5s ease;
-}
-.cm2-btn-primary:hover::after{ transform:translateX(100%); }
-
 .cm2-btn:disabled{
   opacity:0.55;
   cursor:not-allowed;
   transform:none;
 }
-
-/* Corner brackets */
 .cm2-corners{ position:relative; }
 .cm2-corners::before,
 .cm2-corners::after{
@@ -124,18 +99,9 @@ const pageStyles = `
   pointer-events:none;
   z-index:2;
 }
-.cm2-corners::before{
-  top:3px; left:3px;
-  border-right:0; border-bottom:0;
-}
-.cm2-corners::after{
-  bottom:3px; right:3px;
-  border-left:0; border-top:0;
-}
+.cm2-corners::before{ top:3px; left:3px; border-right:0; border-bottom:0; }
+.cm2-corners::after{ bottom:3px; right:3px; border-left:0; border-top:0; }
 
-/* =========================================================
-   RESET WRAP + CARD
-   ========================================================= */
 .reset-wrap{
   flex:1;
   display:flex;
@@ -145,7 +111,6 @@ const pageStyles = `
   position:relative;
   overflow:hidden;
 }
-
 .reset-wrap::before{
   content:'';
   position:absolute;
@@ -156,7 +121,6 @@ const pageStyles = `
   left:-120px;
   pointer-events:none;
 }
-
 .reset-wrap::after{
   content:'';
   position:absolute;
@@ -167,7 +131,6 @@ const pageStyles = `
   right:5%;
   pointer-events:none;
 }
-
 .reset-card{
   position:relative;
   z-index:1;
@@ -184,8 +147,6 @@ const pageStyles = `
     0 0 120px rgba(255,45,149,.1),
     inset 0 0 60px rgba(0,229,255,.06);
 }
-
-/* HUD corner brackets on card */
 .reset-card::before,
 .reset-card::after{
   content:'';
@@ -198,12 +159,8 @@ const pageStyles = `
 .reset-card::before{ top:-2px; left:-2px; border-right:0; border-bottom:0; }
 .reset-card::after{ bottom:-2px; right:-2px; border-left:0; border-top:0; }
 
-/* =========================================================
-   ICON
-   ========================================================= */
 .reset-icon{
-  width:52px;
-  height:52px;
+  width:52px; height:52px;
   border-radius:8px;
   display:flex;
   align-items:center;
@@ -216,10 +173,6 @@ const pageStyles = `
     inset 0 0 20px rgba(0,229,255,.15),
     0 0 20px rgba(0,229,255,.25);
 }
-
-/* =========================================================
-   HEADINGS
-   ========================================================= */
 .reset-kicker{
   display:inline-flex;
   align-items:center;
@@ -232,20 +185,8 @@ const pageStyles = `
   letter-spacing:.22em;
   margin-bottom:14px;
 }
-
-.reset-kicker::before{
-  content:'[';
-  color:#a8f8ff;
-  font-family:'Orbitron', system-ui, sans-serif;
-  font-weight:900;
-}
-.reset-kicker::after{
-  content:']';
-  color:#a8f8ff;
-  font-family:'Orbitron', system-ui, sans-serif;
-  font-weight:900;
-}
-
+.reset-kicker::before{ content:'['; color:#a8f8ff; font-family:'Orbitron', system-ui, sans-serif; font-weight:900; }
+.reset-kicker::after{ content:']'; color:#a8f8ff; font-family:'Orbitron', system-ui, sans-serif; font-weight:900; }
 .reset-title{
   margin:0 0 10px;
   color:#fff;
@@ -256,17 +197,12 @@ const pageStyles = `
   text-transform:uppercase;
   line-height:1.05;
 }
-
 .reset-sub{
   margin:0 0 26px;
   color:#7d8ba8;
   font-size:14px;
   line-height:1.7;
 }
-
-/* =========================================================
-   ALERTS
-   ========================================================= */
 .reset-alert{
   padding:12px 16px;
   border-radius:6px;
@@ -277,30 +213,23 @@ const pageStyles = `
   margin-bottom:22px;
   line-height:1.55;
 }
-
 .reset-alert-error{
   background:rgba(255,45,149,.08);
   border:1px solid rgba(255,45,149,.35);
   color:#ff6bb0;
   box-shadow:inset 0 0 14px rgba(255,45,149,.1);
 }
-
 .reset-alert-success{
   background:rgba(182,255,60,.08);
   border:1px solid rgba(182,255,60,.35);
   color:#b6ff3c;
   box-shadow:inset 0 0 14px rgba(182,255,60,.1);
 }
-
-/* =========================================================
-   FORM
-   ========================================================= */
 .reset-form{
   display:flex;
   flex-direction:column;
   gap:18px;
 }
-
 .reset-form label{
   display:flex;
   flex-direction:column;
@@ -312,7 +241,6 @@ const pageStyles = `
   text-transform:uppercase;
   letter-spacing:.2em;
 }
-
 .reset-form input{
   padding:13px 16px;
   background:rgba(0,229,255,.03);
@@ -325,7 +253,6 @@ const pageStyles = `
   transition:border-color .2s ease, background .2s ease, box-shadow .2s ease;
   width:100%;
 }
-
 .reset-form input:focus{
   border-color:#00e5ff;
   background:rgba(0,229,255,.06);
@@ -334,15 +261,29 @@ const pageStyles = `
     0 0 22px rgba(0,229,255,.25),
     inset 0 0 10px rgba(0,229,255,.06);
 }
+.reset-form input::placeholder{ color:#5a6684; letter-spacing:.02em; }
 
-.reset-form input::placeholder{
-  color:#5a6684;
-  letter-spacing:.02em;
-}
+/* ✅ Strength meter — same styles as Register */
+.pwd-meter-wrap { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.pwd-meter-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pwd-meter-bar { height: 4px; border-radius: 2px; background: rgba(0,229,255,0.12); transition: background 0.25s ease, box-shadow 0.25s ease; }
+.pwd-meter-bar.active.weak { background: #ff4949; box-shadow: 0 0 8px rgba(255,73,73,0.7); }
+.pwd-meter-bar.active.fair { background: #ffd23f; box-shadow: 0 0 8px rgba(255,210,63,0.7); }
+.pwd-meter-bar.active.good { background: #92d451; box-shadow: 0 0 8px rgba(146,212,81,0.7); }
+.pwd-meter-bar.active.strong { background: #00e5ff; box-shadow: 0 0 8px rgba(0,229,255,0.7); }
+.pwd-meter-label { display: flex; justify-content: space-between; align-items: center; font-family: 'Chakra Petch', system-ui, sans-serif; font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; }
+.pwd-meter-label .strength-text { color: #7d8ba8; }
+.pwd-meter-label .strength-text.weak { color: #ff4949; }
+.pwd-meter-label .strength-text.fair { color: #ffd23f; }
+.pwd-meter-label .strength-text.good { color: #92d451; }
+.pwd-meter-label .strength-text.strong { color: #00e5ff; }
+.pwd-meter-label .length-info { color: #5a6684; font-weight: 600; letter-spacing: 0.1em; }
+.pwd-rules { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: rgba(0,229,255,0.03); border: 1px solid rgba(0,229,255,0.15); border-radius: 6px; }
+.pwd-rule { display: flex; align-items: center; gap: 8px; font-family: 'Chakra Petch', system-ui, sans-serif; font-size: 11px; color: #7d8ba8; letter-spacing: 0.06em; transition: color 0.2s ease; }
+.pwd-rule::before { content: '○'; font-size: 10px; color: #5a6684; transition: color 0.2s ease; width: 12px; text-align: center; flex-shrink: 0; }
+.pwd-rule.met { color: #b6ff3c; }
+.pwd-rule.met::before { content: '✓'; color: #b6ff3c; font-weight: 900; }
 
-/* =========================================================
-   NOTE + SWITCH
-   ========================================================= */
 .reset-note{
   margin-top:22px;
   padding-top:18px;
@@ -354,7 +295,6 @@ const pageStyles = `
   line-height:1.65;
   letter-spacing:.08em;
 }
-
 .reset-switch{
   text-align:center;
   font-family:'Chakra Petch', system-ui, sans-serif;
@@ -365,34 +305,38 @@ const pageStyles = `
   margin-top:26px;
   text-transform:uppercase;
 }
-
 .reset-switch a{
   color:#00e5ff;
   text-decoration:none;
   font-weight:800;
   transition:color .18s ease, text-shadow .18s ease;
 }
-
 .reset-switch a:hover{
   color:#a8f8ff;
   text-shadow:0 0 10px rgba(0,229,255,.7);
 }
 
-/* =========================================================
-   RESPONSIVE
-   ========================================================= */
 @media (max-width:560px){
-  .reset-wrap{
-    padding:46px 18px;
-  }
-  .reset-card{
-    padding:30px 22px;
-  }
-  .reset-title{
-    font-size:1.6rem;
-  }
+  .reset-wrap{ padding:46px 18px; }
+  .reset-card{ padding:30px 22px; }
+  .reset-title{ font-size:1.6rem; }
 }
 `;
+
+function getPasswordStrength(pwd) {
+  if (!pwd) return { level: 0, label: 'Empty', cls: '' };
+  let score = 0;
+  if (pwd.length >= 8) score += 1;
+  if (/[a-z]/.test(pwd)) score += 1;
+  if (/[A-Z]/.test(pwd)) score += 1;
+  if (/\d/.test(pwd)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pwd)) score += 1;
+
+  if (score <= 1) return { level: 1, label: 'Weak', cls: 'weak' };
+  if (score === 2) return { level: 2, label: 'Fair', cls: 'fair' };
+  if (score === 3) return { level: 3, label: 'Good', cls: 'good' };
+  return { level: 4, label: 'Strong', cls: 'strong' };
+}
 
 const ResetPassword = () => {
   const { token } = useParams();
@@ -409,12 +353,19 @@ const ResetPassword = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
+
+  const pwd = formData.password;
+  const strength = getPasswordStrength(pwd);
+  const rules = {
+    length: pwd.length >= 8,
+    lowercase: /[a-z]/.test(pwd),
+    uppercase: /[A-Z]/.test(pwd),
+    number: /\d/.test(pwd),
+    special: /[^A-Za-z0-9]/.test(pwd),
+  };
+  const allGood = rules.length && rules.lowercase && rules.uppercase && rules.number;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -427,8 +378,8 @@ const ResetPassword = () => {
       return;
     }
 
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (formData.password.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
 
@@ -443,15 +394,11 @@ const ResetPassword = () => {
         }
       );
 
-      setSuccess(
-        response.data.message ||
-        'Password reset successfully.'
-      );
+      setSuccess(response.data.message || 'Password reset successfully.');
 
       setTimeout(() => {
         navigate('/login');
       }, 2000);
-
     } catch (err) {
       setError(
         err?.response?.data?.message ||
@@ -479,17 +426,8 @@ const ResetPassword = () => {
               Choose a strong new password for your ChessTrion account.
             </p>
 
-            {error && (
-              <div className="reset-alert reset-alert-error">
-                {error}
-              </div>
-            )}
-
-            {success && (
-              <div className="reset-alert reset-alert-success">
-                {success}
-              </div>
-            )}
+            {error && <div className="reset-alert reset-alert-error">{error}</div>}
+            {success && <div className="reset-alert reset-alert-success">{success}</div>}
 
             <form onSubmit={handleSubmit} className="reset-form">
               <label>
@@ -497,12 +435,39 @@ const ResetPassword = () => {
                 <input
                   type="password"
                   name="password"
-                  placeholder="Enter new password"
+                  placeholder="Min 8 characters"
                   value={formData.password}
                   onChange={handleChange}
-                  minLength={6}
+                  minLength={8}
                   required
                 />
+
+                {pwd && (
+                  <div className="pwd-meter-wrap">
+                    <div className="pwd-meter-bars">
+                      {[1, 2, 3, 4].map((n) => (
+                        <div
+                          key={n}
+                          className={`pwd-meter-bar ${n <= strength.level ? `active ${strength.cls}` : ''}`}
+                        />
+                      ))}
+                    </div>
+                    <div className="pwd-meter-label">
+                      <span className={`strength-text ${strength.cls}`}>{strength.label}</span>
+                      <span className="length-info">{pwd.length} chars</span>
+                    </div>
+                  </div>
+                )}
+
+                {pwd && (
+                  <div className="pwd-rules">
+                    <div className={`pwd-rule ${rules.length ? 'met' : ''}`}>At least 8 characters</div>
+                    <div className={`pwd-rule ${rules.lowercase ? 'met' : ''}`}>One lowercase letter</div>
+                    <div className={`pwd-rule ${rules.uppercase ? 'met' : ''}`}>One uppercase letter</div>
+                    <div className={`pwd-rule ${rules.number ? 'met' : ''}`}>One number</div>
+                    <div className={`pwd-rule ${rules.special ? 'met' : ''}`}>One special character (optional)</div>
+                  </div>
+                )}
               </label>
 
               <label>
@@ -513,7 +478,7 @@ const ResetPassword = () => {
                   placeholder="Confirm new password"
                   value={formData.confirmPassword}
                   onChange={handleChange}
-                  minLength={6}
+                  minLength={8}
                   required
                 />
               </label>
@@ -521,7 +486,7 @@ const ResetPassword = () => {
               <button
                 type="submit"
                 className="cm2-btn cm2-btn-primary cm2-corners"
-                disabled={loading}
+                disabled={loading || !allGood}
               >
                 {loading ? 'Updating...' : 'Update Password →'}
               </button>

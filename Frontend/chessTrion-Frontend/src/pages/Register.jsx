@@ -15,7 +15,6 @@ const pageStyles = `
   flex-direction:column;
   overflow-x:hidden;
 }
-
 .h-page::before{
   content:'';
   position:fixed;
@@ -30,7 +29,6 @@ const pageStyles = `
   z-index:0;
   animation:h-grid 24s linear infinite;
 }
-
 .h-page::after{
   content:'';
   position:fixed;
@@ -42,16 +40,13 @@ const pageStyles = `
   pointer-events:none;
   z-index:0;
 }
-
 @keyframes h-grid{
   0%{ background-position:0 0, 0 0; }
   100%{ background-position:52px 52px, 52px 52px; }
 }
-
 .h-page > *{ position:relative; z-index:1; }
 .h-page *{ box-sizing:border-box; }
 
-/* BUTTON */
 .cm2-btn{
   display:inline-flex;
   align-items:center;
@@ -73,9 +68,7 @@ const pageStyles = `
   width:100%;
   overflow:hidden;
 }
-
 .cm2-btn:hover{ transform:translateY(-2px); }
-
 .cm2-btn-primary{
   color:#050510;
   background:linear-gradient(90deg, #00e5ff, #a8f8ff);
@@ -84,14 +77,12 @@ const pageStyles = `
     0 0 44px rgba(0,229,255,0.25),
     inset 0 0 10px rgba(255,255,255,0.4);
 }
-
 .cm2-btn-primary:hover{
   box-shadow:
     0 0 30px rgba(0,229,255,0.8),
     0 0 60px rgba(0,229,255,0.4),
     inset 0 0 12px rgba(255,255,255,0.55);
 }
-
 .cm2-btn-primary::after{
   content:'';
   position:absolute;
@@ -101,13 +92,11 @@ const pageStyles = `
   transition:transform .5s ease;
 }
 .cm2-btn-primary:hover::after{ transform:translateX(100%); }
-
 .cm2-btn:disabled{
   opacity:0.55;
   cursor:not-allowed;
   transform:none;
 }
-
 .cm2-corners{ position:relative; }
 .cm2-corners::before,
 .cm2-corners::after{
@@ -128,7 +117,6 @@ const pageStyles = `
   border-left:0; border-top:0;
 }
 
-/* REGISTER WRAP + CARD */
 .reg-wrap{
   flex:1;
   display:flex;
@@ -138,7 +126,6 @@ const pageStyles = `
   position:relative;
   overflow:hidden;
 }
-
 .reg-wrap::before{
   content:'';
   position:absolute;
@@ -149,7 +136,6 @@ const pageStyles = `
   left:-120px;
   pointer-events:none;
 }
-
 .reg-wrap::after{
   content:'';
   position:absolute;
@@ -160,7 +146,6 @@ const pageStyles = `
   right:5%;
   pointer-events:none;
 }
-
 .reg-card{
   position:relative;
   z-index:1;
@@ -177,7 +162,6 @@ const pageStyles = `
     0 0 120px rgba(255,45,149,.1),
     inset 0 0 60px rgba(0,229,255,.06);
 }
-
 .reg-card::before,
 .reg-card::after{
   content:'';
@@ -190,21 +174,18 @@ const pageStyles = `
 .reg-card::before{ top:-2px; left:-2px; border-right:0; border-bottom:0; }
 .reg-card::after{ bottom:-2px; right:-2px; border-left:0; border-top:0; }
 
-/* STEPS INDICATOR - 3 steps now */
 .reg-steps{
   display:flex;
   align-items:center;
   gap:10px;
   margin-bottom:24px;
 }
-
 .reg-step-item{
   display:flex;
   align-items:center;
   gap:8px;
   font-size:12px;
 }
-
 .reg-step-dot{
   width:26px;
   height:26px;
@@ -220,7 +201,6 @@ const pageStyles = `
   border:1px solid rgba(0,229,255,.22);
   transition:all .22s ease;
 }
-
 .reg-step-dot.active{
   color:#050510;
   background:linear-gradient(135deg, #00e5ff, #a8f8ff);
@@ -229,7 +209,6 @@ const pageStyles = `
     0 0 16px rgba(0,229,255,.7),
     inset 0 0 8px rgba(255,255,255,.4);
 }
-
 .reg-step-label{
   color:#5a6684;
   font-family:'Chakra Petch', system-ui, sans-serif;
@@ -238,19 +217,16 @@ const pageStyles = `
   letter-spacing:.16em;
   text-transform:uppercase;
 }
-
 .reg-step-label.active{
   color:#00e5ff;
   text-shadow:0 0 10px rgba(0,229,255,.6);
 }
-
 .reg-step-line{
   flex:1;
   height:1px;
   background:linear-gradient(90deg, rgba(0,229,255,.4), rgba(0,229,255,.12));
 }
 
-/* HEADINGS */
 .reg-kicker{
   display:inline-flex;
   align-items:center;
@@ -263,7 +239,6 @@ const pageStyles = `
   letter-spacing:.22em;
   margin-bottom:14px;
 }
-
 .reg-kicker::before{
   content:'[';
   color:#a8f8ff;
@@ -276,7 +251,6 @@ const pageStyles = `
   font-family:'Orbitron', system-ui, sans-serif;
   font-weight:900;
 }
-
 .reg-title{
   margin:0 0 10px;
   color:#fff;
@@ -287,7 +261,6 @@ const pageStyles = `
   text-transform:uppercase;
   line-height:1.05;
 }
-
 .reg-sub{
   margin:0 0 26px;
   color:#7d8ba8;
@@ -295,7 +268,6 @@ const pageStyles = `
   line-height:1.7;
 }
 
-/* ALERTS */
 .reg-alert{
   padding:12px 16px;
   border-radius:6px;
@@ -305,14 +277,12 @@ const pageStyles = `
   letter-spacing:.06em;
   margin-bottom:22px;
 }
-
 .reg-alert-error{
   background:rgba(255,45,149,.08);
   border:1px solid rgba(255,45,149,.35);
   color:#ff6bb0;
   box-shadow:inset 0 0 14px rgba(255,45,149,.1);
 }
-
 .reg-alert-success{
   background:rgba(182,255,60,.08);
   border:1px solid rgba(182,255,60,.35);
@@ -320,13 +290,11 @@ const pageStyles = `
   box-shadow:inset 0 0 14px rgba(182,255,60,.1);
 }
 
-/* FORM */
 .reg-form{
   display:flex;
   flex-direction:column;
   gap:18px;
 }
-
 .reg-form label{
   display:flex;
   flex-direction:column;
@@ -338,7 +306,6 @@ const pageStyles = `
   text-transform:uppercase;
   letter-spacing:.2em;
 }
-
 .reg-form input{
   padding:13px 16px;
   background:rgba(0,229,255,.03);
@@ -350,7 +317,6 @@ const pageStyles = `
   outline:none;
   transition:border-color .2s ease, background .2s ease, box-shadow .2s ease;
 }
-
 .reg-form input:focus{
   border-color:#00e5ff;
   background:rgba(0,229,255,.06);
@@ -359,10 +325,103 @@ const pageStyles = `
     0 0 22px rgba(0,229,255,.25),
     inset 0 0 10px rgba(0,229,255,.06);
 }
-
 .reg-form input::placeholder{
   color:#5a6684;
   letter-spacing:.02em;
+}
+
+/* ✅ NEW: Password strength meter */
+.pwd-meter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.pwd-meter-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.pwd-meter-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(0,229,255,0.12);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+.pwd-meter-bar.active.weak {
+  background: #ff4949;
+  box-shadow: 0 0 8px rgba(255,73,73,0.7);
+}
+.pwd-meter-bar.active.fair {
+  background: #ffd23f;
+  box-shadow: 0 0 8px rgba(255,210,63,0.7);
+}
+.pwd-meter-bar.active.good {
+  background: #92d451;
+  box-shadow: 0 0 8px rgba(146,212,81,0.7);
+}
+.pwd-meter-bar.active.strong {
+  background: #00e5ff;
+  box-shadow: 0 0 8px rgba(0,229,255,0.7);
+}
+.pwd-meter-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.pwd-meter-label .strength-text {
+  color: #7d8ba8;
+}
+.pwd-meter-label .strength-text.weak { color: #ff4949; }
+.pwd-meter-label .strength-text.fair { color: #ffd23f; }
+.pwd-meter-label .strength-text.good { color: #92d451; }
+.pwd-meter-label .strength-text.strong { color: #00e5ff; }
+.pwd-meter-label .length-info {
+  color: #5a6684;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.pwd-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: rgba(0,229,255,0.03);
+  border: 1px solid rgba(0,229,255,0.15);
+  border-radius: 6px;
+}
+.pwd-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+  font-size: 11px;
+  color: #7d8ba8;
+  letter-spacing: 0.06em;
+  transition: color 0.2s ease;
+}
+.pwd-rule::before {
+  content: '○';
+  font-size: 10px;
+  color: #5a6684;
+  transition: color 0.2s ease;
+  width: 12px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.pwd-rule.met {
+  color: #b6ff3c;
+}
+.pwd-rule.met::before {
+  content: '✓';
+  color: #b6ff3c;
+  font-weight: 900;
 }
 
 .reg-switch{
@@ -375,43 +434,43 @@ const pageStyles = `
   margin-top:26px;
   text-transform:uppercase;
 }
-
 .reg-switch a{
   color:#00e5ff;
   text-decoration:none;
   font-weight:800;
   transition:color .18s ease, text-shadow .18s ease;
 }
-
 .reg-switch a:hover{
   color:#a8f8ff;
   text-shadow:0 0 10px rgba(0,229,255,.7);
 }
 
 @media (max-width:560px){
-  .reg-wrap{
-    padding:46px 18px;
-  }
-  .reg-card{
-    padding:30px 22px;
-  }
-  .reg-title{
-    font-size:1.7rem;
-  }
-  .reg-steps{
-    gap:6px;
-  }
-  .reg-step-dot{
-    width:24px;
-    height:24px;
-    font-size:10px;
-  }
-  .reg-step-label{
-    font-size:10px;
-    letter-spacing:.1em;
-  }
+  .reg-wrap{ padding:46px 18px; }
+  .reg-card{ padding:30px 22px; }
+  .reg-title{ font-size:1.7rem; }
+  .reg-steps{ gap:6px; }
+  .reg-step-dot{ width:24px; height:24px; font-size:10px; }
+  .reg-step-label{ font-size:10px; letter-spacing:.1em; }
 }
 `;
+
+// ✅ Password strength calculation
+function getPasswordStrength(pwd) {
+  if (!pwd) return { level: 0, label: 'Empty', cls: '' };
+  let score = 0;
+  if (pwd.length >= 8) score += 1;
+  if (/[a-z]/.test(pwd)) score += 1;
+  if (/[A-Z]/.test(pwd)) score += 1;
+  if (/\d/.test(pwd)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pwd)) score += 1;
+
+  // Compress 5 checks into 4 bars
+  if (score <= 1) return { level: 1, label: 'Weak', cls: 'weak' };
+  if (score === 2) return { level: 2, label: 'Fair', cls: 'fair' };
+  if (score === 3) return { level: 3, label: 'Good', cls: 'good' };
+  return { level: 4, label: 'Strong', cls: 'strong' };
+}
 
 const Register = () => {
   const navigate = useNavigate();
@@ -432,19 +491,29 @@ const Register = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const pwd = formData.password;
+  const strength = getPasswordStrength(pwd);
+  const rules = {
+    length: pwd.length >= 8,
+    lowercase: /[a-z]/.test(pwd),
+    uppercase: /[A-Z]/.test(pwd),
+    number: /\d/.test(pwd),
+    special: /[^A-Za-z0-9]/.test(pwd),
+  };
+  const allGood = rules.length && rules.lowercase && rules.uppercase && rules.number;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess('');
 
-    // Client-side validation
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match');
       return;
     }
 
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters');
+    if (formData.password.length < 8) {
+      setError('Password must be at least 8 characters');
       return;
     }
 
@@ -453,10 +522,7 @@ const Register = () => {
     try {
       const data = await register(formData);
 
-      // ✅ NEW: Email verification flow
-            // ✅ NEW: Email verification flow
       if (data.needsEmailVerification) {
-        // setupToken localStorage me save karo
         if (data.setupToken) {
           localStorage.setItem('pendingSetupToken', data.setupToken);
         }
@@ -469,7 +535,6 @@ const Register = () => {
         return;
       }
 
-      // Legacy fallback (agar backend purana response bheje)
       if (data.setupToken) {
         localStorage.setItem('setupToken', data.setupToken);
       }
@@ -490,7 +555,6 @@ const Register = () => {
       <main className="h-page">
         <div className="reg-wrap">
           <div className="reg-card">
-            {/* Steps Indicator — 3 steps now */}
             <div className="reg-steps">
               <div className="reg-step-item">
                 <div className="reg-step-dot active">1</div>
@@ -514,13 +578,8 @@ const Register = () => {
               Enter your email and password. We'll send you a verification link.
             </p>
 
-            {error && (
-              <div className="reg-alert reg-alert-error">{error}</div>
-            )}
-
-            {success && (
-              <div className="reg-alert reg-alert-success">{success}</div>
-            )}
+            {error && <div className="reg-alert reg-alert-error">{error}</div>}
+            {success && <div className="reg-alert reg-alert-success">{success}</div>}
 
             <form onSubmit={handleSubmit} className="reg-form">
               <label>
@@ -540,11 +599,41 @@ const Register = () => {
                 <input
                   type="password"
                   name="password"
-                  placeholder="Min 6 characters"
+                  placeholder="Min 8 characters"
                   value={formData.password}
                   onChange={handleChange}
+                  minLength={8}
                   required
                 />
+
+                {/* ✅ Strength meter */}
+                {pwd && (
+                  <div className="pwd-meter-wrap">
+                    <div className="pwd-meter-bars">
+                      {[1, 2, 3, 4].map((n) => (
+                        <div
+                          key={n}
+                          className={`pwd-meter-bar ${n <= strength.level ? `active ${strength.cls}` : ''}`}
+                        />
+                      ))}
+                    </div>
+                    <div className="pwd-meter-label">
+                      <span className={`strength-text ${strength.cls}`}>{strength.label}</span>
+                      <span className="length-info">{pwd.length} chars</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* ✅ Rules checklist */}
+                {pwd && (
+                  <div className="pwd-rules">
+                    <div className={`pwd-rule ${rules.length ? 'met' : ''}`}>At least 8 characters</div>
+                    <div className={`pwd-rule ${rules.lowercase ? 'met' : ''}`}>One lowercase letter</div>
+                    <div className={`pwd-rule ${rules.uppercase ? 'met' : ''}`}>One uppercase letter</div>
+                    <div className={`pwd-rule ${rules.number ? 'met' : ''}`}>One number</div>
+                    <div className={`pwd-rule ${rules.special ? 'met' : ''}`}>One special character (optional)</div>
+                  </div>
+                )}
               </label>
 
               <label>
@@ -555,6 +644,7 @@ const Register = () => {
                   placeholder="Repeat password"
                   value={formData.confirmPassword}
                   onChange={handleChange}
+                  minLength={8}
                   required
                 />
               </label>
@@ -562,7 +652,7 @@ const Register = () => {
               <button
                 type="submit"
                 className="cm2-btn cm2-btn-primary cm2-corners"
-                disabled={loading}
+                disabled={loading || !allGood}
               >
                 {loading ? 'Creating...' : 'Continue →'}
               </button>
