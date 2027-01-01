@@ -95,7 +95,7 @@ router.post("/reset-password/:token", async (req, res) => {
     const { password, confirmPassword } = req.body;
     if (!password || !confirmPassword) return res.status(400).json({ success: false, message: "Password and confirm password are required." });
     if (password !== confirmPassword) return res.status(400).json({ success: false, message: "Passwords do not match." });
-    if (password.length < 6) return res.status(400).json({ success: false, message: "Password must be at least 6 characters." });
+    if (password.length < 8) return res.status(400).json({ success: false, message: "Password must be at least 6 characters." });
 
     const user = await User.findOne({
       resetPasswordToken: req.params.token,
