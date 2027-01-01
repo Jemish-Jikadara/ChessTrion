@@ -207,7 +207,7 @@ const Login = () => {
               New to ChessTrion? <Link to="/register">Create account</Link>
             </p>
 
-            <a href={`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/auth/google`} className="oauth-btn">
+            <a href={`${import.meta.env.VITE_API_URL || 'https://chesstrion-backend.onrender.com'}/auth/google`} className="oauth-btn">
               <img src="https://www.google.com/favicon.ico" alt="Google" />
               Sign in with Google
             </a>
